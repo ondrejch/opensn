@@ -272,6 +272,20 @@ MultiGroupXS::Combine(
       precursor_count += precursors.size();
     }
 
+    // Combine emitter data
+    // Emitter families are not fission data, so those of every material are kept, each as its own
+    // family. The production is a cross section and is weighted by the density. The decay constant
+    // and the particles emitted per decay are properties of the family and are kept as they are.
+    for (const auto& emitter : xs->GetEmitters())
+    {
+      auto& combined = mgxs.emitters_.emplace_back();
+      combined.decay_constant = emitter.decay_constant;
+      combined.production.assign(n_grps, 0.0);
+      for (unsigned int g = 0; g < n_grps; ++g)
+        combined.production[g] = density * emitter.production[g];
+      combined.spectrum = emitter.spectrum;
+    }
+
     // Set inverse velocity data
     if (x == 0 and not xs->GetInverseVelocity().empty())
       mgxs.inv_velocity_ = xs->GetInverseVelocity();
@@ -340,6 +354,7 @@ MultiGroupXS::Reset()
   transposed_production_matrix_.clear();
   transposes_initialized_ = false;
   precursors_.clear();
+  emitters_.clear();
 
   inv_velocity_.clear();
   e_bounds_.clear();

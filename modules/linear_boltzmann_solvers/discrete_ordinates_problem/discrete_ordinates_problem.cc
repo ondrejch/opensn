@@ -829,6 +829,8 @@ DiscreteOrdinatesProblem::InitializeFCS()
   // The first-collision fission source includes delayed production as the transport fission
   // source does.
   const bool include_delayed_production = UseDelayedNeutronProduction(*this);
+  // The emitter decay source acts like a transfer, so the first-collision source includes it.
+  const bool include_emitters = UseEmitters(*this);
   for (size_t m = 0; m < num_moments_; ++m)
   {
     const auto ell = moment_to_harmonics[m].ell;
@@ -850,6 +852,12 @@ DiscreteOrdinatesProblem::InitializeFCS()
           if (ell < transfer_matrices.size())
             for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
               rhs += sigma_sm * uncollided_flux_moments_local_[lhs_uk_map + gp];
+
+          if (ell == 0 and include_emitters and xs.GetNumEmitters() > 0)
+            for (size_t gp = 0; gp < num_groups_; ++gp)
+              rhs +=
+                (adjoint ? ComputeEmitterTransfer(xs, gp, g) : ComputeEmitterTransfer(xs, g, gp)) *
+                uncollided_flux_moments_local_[lhs_uk_map + gp];
 
           if (ell == 0 and xs.IsFissionable())
           {

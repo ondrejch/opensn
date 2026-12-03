@@ -72,6 +72,8 @@ struct LBSOptions
   LBSRestartOptions restart;
 
   bool use_precursors = true;
+  /// Flag for the decay sources of emitter families in the cross sections.
+  bool use_emitters = true;
   bool use_src_moments = false;
   bool save_angular_flux = false;
   /// Flag for rebuilding flux moments and outflows from stored angular fluxes in a fixed order.

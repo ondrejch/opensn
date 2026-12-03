@@ -50,6 +50,11 @@ public:
   std::vector<SparseMatrix> transfer_matrices_;
   std::vector<std::vector<double>> production_matrix_;
   std::vector<ParticleType> particle_types_;
+  unsigned int num_emitters_;
+  std::vector<double> emitter_decay_constants_;
+  /// Emitter production and spectra, stored as [family][group].
+  std::vector<std::vector<double>> emitter_production_;
+  std::vector<std::vector<double>> emitter_spectra_;
 
 private:
   /// Reading group structure data.

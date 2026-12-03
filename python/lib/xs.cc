@@ -153,6 +153,8 @@ WrapMultiGroupXS(py::module& xs)
     - CEPXS stopping power and energy-deposition responses are density-weighted
       along with the other cross sections. Particle-species energy bounds are preserved.
     - If inverse velocity is present, all inputs must have identical values.
+    - Emitter families of every input are kept as separate families. Their production is
+      density-weighted; their decay constants and spectra are unchanged.
 
     Examples
     --------
@@ -265,7 +267,7 @@ WrapMultiGroupXS(py::module& xs)
     Scaling does not compound. Each call scales from the original baseline data.
     Named custom 1D XS are scaled along with the standard 1D cross-section data.
     CEPXS stopping power and energy-deposition responses are also scaled;
-    energy-group bounds are unchanged.
+    energy-group bounds and emitter families are unchanged.
     )",
     py::arg("factor")
   );
@@ -283,6 +285,11 @@ WrapMultiGroupXS(py::module& xs)
     "num_precursors",
     &MultiGroupXS::GetNumPrecursors,
     "Get number of precursors."
+  );
+  multigroup_xs.def_property_readonly(
+    "num_emitters",
+    &MultiGroupXS::GetNumEmitters,
+    "Get number of emitter families."
   );
   multigroup_xs.def_property_readonly(
     "is_fissionable",

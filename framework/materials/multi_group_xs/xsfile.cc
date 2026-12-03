@@ -21,7 +21,8 @@ XSFile::XSFile(const std::string& file_name)
     file_(file_name),
     num_groups_(0),
     scattering_order_(0),
-    num_precursors_(0)
+    num_precursors_(0),
+    num_emitters_(0)
 {
   OpenSnLogicalErrorIf(not file_.is_open(),
                        "Failed to open cross-section file " + file_name_ + ".");
@@ -38,6 +39,7 @@ XSFile::Read()
   bool read_num_groups = false;
   bool read_num_moments = false;
   bool read_num_precursors = false;
+  bool read_num_emitters = false;
   std::unordered_set<std::string> seen_sections;
 
   const auto mark_unique_header = [&](const std::string& name, bool& flag)
@@ -60,6 +62,11 @@ XSFile::Read()
   {
     OpenSnLogicalErrorIf(not read_num_precursors,
                          "NUM_PRECURSORS must be specified before reading precursor data.");
+  };
+  const auto require_num_emitters = [&]()
+  {
+    OpenSnLogicalErrorIf(not read_num_emitters,
+                         "NUM_EMITTERS must be specified before reading emitter data.");
   };
   const auto IsFinite = [](double x) { return std::isfinite(x); };
   const auto IsFiniteVector = [&](const std::vector<double>& v)
@@ -121,6 +128,21 @@ XSFile::Read()
                              ") is implausibly large. Values greater than 100 are rejected.");
       num_precursors_ = n_prec;
       precursors_.resize(num_precursors_);
+      continue;
+    }
+
+    // Parse the number of emitter families
+    if (word == "NUM_EMITTERS")
+    {
+      mark_unique_header("NUM_EMITTERS", read_num_emitters);
+      int n_emitters = 0;
+      OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> n_emitters)),
+                           "Failed parsing NUM_EMITTERS value.");
+      OpenSnLogicalErrorIf(n_emitters < 0, "The number of emitter families must be non-negative.");
+      OpenSnLogicalErrorIf(n_emitters > 1000,
+                           "The number of emitter families (" + std::to_string(n_emitters) +
+                             ") is implausibly large. Values greater than 1000 are rejected.");
+      num_emitters_ = n_emitters;
       continue;
     }
 
@@ -481,6 +503,53 @@ XSFile::Read()
       }
 
       //
+      // Read emitter data
+      //
+
+      if (fw == "EMITTER_DECAY_CONSTANTS_BEGIN")
+      {
+        require_num_emitters();
+        mark_unique_section("EMITTER_DECAY_CONSTANTS");
+        Read1DData("EMITTER_DECAY_CONSTANTS", emitter_decay_constants_, num_emitters_, f, ls, ln);
+        OpenSnLogicalErrorIf(not IsPositive(emitter_decay_constants_),
+                             "Emitter decay constants must be positive.");
+        OpenSnLogicalErrorIf(not IsFiniteVector(emitter_decay_constants_),
+                             "Emitter decay constants must be finite.");
+      } // if emitter decay constants
+
+      if (fw == "EMITTER_PRODUCTION_BEGIN")
+      {
+        require_num_groups();
+        require_num_emitters();
+        mark_unique_section("EMITTER_PRODUCTION");
+        Read2DData("EMITTER_PRODUCTION",
+                   "J_G_VAL",
+                   emitter_production_,
+                   num_emitters_,
+                   num_groups_,
+                   f,
+                   ls,
+                   ln);
+        for (unsigned int j = 0; j < num_emitters_; ++j)
+          OpenSnLogicalErrorIf(not IsNonNegative(emitter_production_[j]),
+                               "Emitter production for family " + std::to_string(j) +
+                                 " must be non-negative.");
+      } // if emitter production
+
+      if (fw == "EMITTER_SPECTRA_BEGIN")
+      {
+        require_num_groups();
+        require_num_emitters();
+        mark_unique_section("EMITTER_SPECTRA");
+        Read2DData(
+          "EMITTER_SPECTRA", "J_G_VAL", emitter_spectra_, num_emitters_, num_groups_, f, ls, ln);
+        for (unsigned int j = 0; j < num_emitters_; ++j)
+          OpenSnLogicalErrorIf(not IsNonNegative(emitter_spectra_[j]),
+                               "Emitter spectrum for family " + std::to_string(j) +
+                                 " must be non-negative.");
+      } // if emitter spectra
+
+      //
       // Read transfer data
       //
 
@@ -514,7 +583,9 @@ XSFile::Read()
         fw == "CHI_PROMPT_BEGIN" or fw == "CHI_DELAYED_BEGIN" or
         fw == "PRECURSOR_DECAY_CONSTANTS_BEGIN" or fw == "PRECURSOR_FRACTIONAL_YIELDS_BEGIN" or
         fw == "TRANSFER_MOMENTS_BEGIN" or fw == "PRODUCTION_MATRIX_BEGIN" or
-        fw == "ENERGY_DEPOSITION_BEGIN" or fw == "PARTICLE_TYPES_BEGIN";
+        fw == "ENERGY_DEPOSITION_BEGIN" or fw == "PARTICLE_TYPES_BEGIN" or
+        fw == "EMITTER_DECAY_CONSTANTS_BEGIN" or fw == "EMITTER_PRODUCTION_BEGIN" or
+        fw == "EMITTER_SPECTRA_BEGIN";
       OpenSnLogicalErrorIf(not recognized and not fw.empty() and fw.front() != '#',
                            "Unknown top-level token \"" + fw + "\" encountered.");
     } // try
@@ -567,6 +638,13 @@ XSFile::Read()
     OpenSnLogicalError("Ambiguous fission neutron yield. Both NU and NU_PROMPT were specified.");
   if (not chi_.empty() and not chi_prompt_.empty())
     OpenSnLogicalError("Ambiguous fission spectrum. Both CHI and CHI_PROMPT were specified.");
+
+  if (num_emitters_ > 0)
+    OpenSnLogicalErrorIf(emitter_decay_constants_.empty() or emitter_production_.empty() or
+                           emitter_spectra_.empty(),
+                         "Error reading OpenSn cross-section file \"" + file_name_ +
+                           "\".\nEMITTER_DECAY_CONSTANTS, EMITTER_PRODUCTION, and EMITTER_SPECTRA "
+                           "must all be given when NUM_EMITTERS is positive.");
 
   if (not particle_types_.empty())
   {
@@ -786,6 +864,16 @@ XSFile::CheckParticleTypes() const
     what << "CHI_DELAYED of precursor " << j;
     check_neutron_only(emission_spectra_[j], what.str());
   }
+  // Emitters are decay sources apart from the delayed-neutron precursors: they emit no neutrons.
+  for (size_t j = 0; j < emitter_spectra_.size(); ++j)
+    for (size_t g = 0; g < emitter_spectra_[j].size(); ++g)
+      if (emitter_spectra_[j][g] != 0.0 and particle_types_[g] == ParticleType::NEUTRON)
+      {
+        std::ostringstream err;
+        err << "EMITTER_SPECTRA of family " << j << " is nonzero in group " << g
+            << ", a neutron group. Emitter spectra must vanish in the neutron groups.";
+        OpenSnLogicalError(err.str());
+      }
   for (size_t i = 0; i < production_matrix_.size(); ++i)
     for (size_t j = 0; j < production_matrix_[i].size(); ++j)
       if (production_matrix_[i][j] != 0.0 and (particle_types_[i] != ParticleType::NEUTRON or

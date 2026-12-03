@@ -18,6 +18,19 @@ class MultiGroupXS;
  */
 bool UseDelayedNeutronProduction(const LBSProblem& lbs_problem);
 
+/**
+ * Returns true when the decay sources of emitter families are applied (options.use_emitters).
+ * Cross sections without emitter families add nothing either way.
+ */
+bool UseEmitters(const LBSProblem& lbs_problem);
+
+/**
+ * Computes the equilibrium emitter transfer from a source group to a destination group,
+ * sum_j S_j[to_group] P_j[from_group], over the emitter families of the cross sections.
+ */
+double
+ComputeEmitterTransfer(const MultiGroupXS& xs, unsigned int to_group, unsigned int from_group);
+
 /// Computes the delayed fission production from a source group to a destination group.
 double ComputeDelayedFissionProduction(const MultiGroupXS& xs,
                                        unsigned int to_group,

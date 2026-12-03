@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/convergence.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
@@ -53,19 +54,22 @@ ValidateFiniteScalarFlux(const LBSProblem& lbs_problem, const std::shared_ptr<Li
 /**
  * Checks whether the across-groupset iteration must iterate. Returns why one pass over the
  * groupsets, in the solve order of wgs_solvers, does not solve the coupling between them exactly,
- * or nothing when it does. A groupset receives sources from the
- * others through scattering and, when its right-hand side applies across-groupset fission, through
- * fission. The pass is exact when no groupset receives a source from one solved after it: no
- * material scatters from a later groupset into an earlier one, in the problem's mode (transposed in
- * adjoint mode), and either no material is fissionable or no groupset applies across-groupset
- * fission. A CSDA problem always iterates. Its reason suggests no other groupsets, since each
- * contiguous block of charged-particle groups must stay in one groupset.
+ * or nothing when it does. A groupset receives sources from the others through scattering, through
+ * the decay of emitter families when use_emitters is true and, when its right-hand side applies
+ * across-groupset fission, through fission. An emitter family feeds every group of its spectrum
+ * from every group that makes it, like a transfer (the other way in adjoint mode). The pass is
+ * exact when no groupset receives a source from one solved after it: no material scatters or feeds
+ * through an emitter family from a later groupset into an earlier one, in the problem's mode
+ * (transposed in adjoint mode), and either no material is fissionable or no groupset applies
+ * across-groupset fission. A CSDA problem always iterates. Its reason suggests no other groupsets,
+ * since each contiguous block of charged-particle groups must stay in one groupset.
  *
- * When scattering blocks one pass, the reason names the first such transfer found and how to remove
- * all of them: the reverse order, when that is exact with the same groupsets, or otherwise the
- * group ranges that must each share a groupset in this order. A transfer from group g' into group g
- * against the solve order, upward in energy in ascending order and downward in descending order,
- * is solved in one pass only when g, g', and the groups between them share a groupset. Every rank
+ * When scattering or an emitter family blocks one pass, the reason names the first such coupling
+ * found (in each material, transfers before emitter families) and how to remove all of them: the
+ * reverse order, when that is exact with the same groupsets, or otherwise the group ranges that
+ * must each share a groupset in this order. A coupling from group g' into group g against the solve
+ * order, upward in energy in ascending order and downward in descending order, is solved in one
+ * pass only when g, g', and the groups between them share a groupset. Every rank
  * holds the cross sections of every block in the same order, so every rank gets the same answer.
  */
 std::optional<std::string>
@@ -109,25 +113,49 @@ CheckAGSIterates(const LBSProblem& lbs_problem,
   // that group g has none.
   std::vector<size_t> reach(num_groups);
   std::iota(reach.begin(), reach.end(), size_t{0});
+  // Counts a coupling from group source_group into group g, both simulated. A blocking one is
+  // named "group <source_group><verb><g><through> in an earlier groupset".
+  const auto count_coupling =
+    [&](const size_t source_group, const size_t g, const char* verb, const char* through)
+  {
+    if (solve_index[source_group] > solve_index[g] and not first_blocking)
+      first_blocking = "group " + std::to_string(source_group) + verb + std::to_string(g) +
+                       through + " in an earlier groupset" +
+                       (options.adjoint ? " (adjoint)." : ".");
+    if (solve_index[source_group] < solve_index[g])
+      reverse_is_exact = false;
+    if (ascending ? source_group > g : source_group < g)
+    {
+      const size_t low = std::min<size_t>(source_group, g);
+      reach[low] = std::max<size_t>({reach[low], source_group, g});
+    }
+  };
+  const bool use_emitters = UseEmitters(lbs_problem);
   for (const auto& [_, xs] : xs_map)
+  {
     for (const auto& transfer_matrix : xs->GetTransferMatrices(options.adjoint))
       for (size_t g = 0; g < std::min<size_t>(transfer_matrix.GetNumRows(), num_groups); ++g)
         for (const auto& [row, source_group, value] : transfer_matrix.Row(g))
         {
           if (value == 0.0 or source_group >= num_groups)
             continue;
-          if (solve_index[source_group] > solve_index[g] and not first_blocking)
-            first_blocking = "group " + std::to_string(source_group) + " scatters into group " +
-                             std::to_string(g) + " in an earlier groupset" +
-                             (options.adjoint ? " (adjoint)." : ".");
-          if (solve_index[source_group] < solve_index[g])
-            reverse_is_exact = false;
-          if (ascending ? source_group > g : source_group < g)
-          {
-            const size_t low = std::min<size_t>(source_group, g);
-            reach[low] = std::max<size_t>({reach[low], source_group, g});
-          }
+          count_coupling(source_group, g, " scatters into group ", "");
         }
+    // An emitter family feeds group `to` from group `from` when its term of the equivalent
+    // transfer, S_j[to] P_j[from] (S_j[from] P_j[to] in adjoint mode), is nonzero. Production and
+    // spectra are non-negative, so this is where the equivalent transfer is nonzero.
+    if (not use_emitters)
+      continue;
+    for (const auto& emitter : xs->GetEmitters())
+    {
+      const auto& from_values = options.adjoint ? emitter.spectrum : emitter.production;
+      const auto& to_values = options.adjoint ? emitter.production : emitter.spectrum;
+      for (size_t from = 0; from < std::min<size_t>(from_values.size(), num_groups); ++from)
+        for (size_t to = 0; to < std::min<size_t>(to_values.size(), num_groups); ++to)
+          if (to_values[to] * from_values[from] != 0.0)
+            count_coupling(from, to, " feeds group ", " through an emitter family");
+    }
+  }
   if (not first_blocking)
     return std::nullopt;
 

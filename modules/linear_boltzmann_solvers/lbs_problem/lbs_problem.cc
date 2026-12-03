@@ -638,6 +638,12 @@ LBSProblem::GetOptionsBlock()
     "cross sections have delayed-neutron data.");
   params.AddOptionalParameter(
     "delayed_neutrons", true, "Alias of use_precursors. Give at most one of the two names.");
+  params.AddOptionalParameter(
+    "use_emitters",
+    true,
+    "Flag for the decay sources of emitter families. When true, steady-state and k-eigenvalue "
+    "solves add the equilibrium decay source of the emitter families in the cross sections. When "
+    "false, the emitter data are ignored, as if the cross sections had none.");
   params.AddOptionalParameter("use_source_moments",
                               false,
                               "Flag for ignoring fixed sources and selectively using source "
@@ -791,6 +797,8 @@ LBSProblem::ParseOptions(const InputParameters& input)
      [&use_precursors](const ParameterBlock& spec) { use_precursors = spec.GetValue<bool>(); }},
     {"delayed_neutrons",
      [&delayed_neutrons](const ParameterBlock& spec) { delayed_neutrons = spec.GetValue<bool>(); }},
+    {"use_emitters",
+     [this](const ParameterBlock& spec) { options_.use_emitters = spec.GetValue<bool>(); }},
     {"use_source_moments",
      [this](const ParameterBlock& spec) { options_.use_src_moments = spec.GetValue<bool>(); }},
     {"save_angular_flux",

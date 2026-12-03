@@ -21,6 +21,23 @@ UseDelayedNeutronProduction(const LBSProblem& lbs_problem)
   return lbs_problem.GetNumPrecursors() > 0 and lbs_problem.GetOptions().use_precursors;
 }
 
+bool
+UseEmitters(const LBSProblem& lbs_problem)
+{
+  return lbs_problem.GetOptions().use_emitters;
+}
+
+double
+ComputeEmitterTransfer(const MultiGroupXS& xs,
+                       const unsigned int to_group,
+                       const unsigned int from_group)
+{
+  double transfer = 0.0;
+  for (const auto& emitter : xs.GetEmitters())
+    transfer += emitter.spectrum[to_group] * emitter.production[from_group];
+  return transfer;
+}
+
 double
 ComputeDelayedFissionProduction(const MultiGroupXS& xs,
                                 const unsigned int to_group,

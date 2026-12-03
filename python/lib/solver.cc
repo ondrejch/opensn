@@ -1430,6 +1430,12 @@ WrapLBS(py::module& slv)
             that map must have precursor data. Non-fissionable materials may have zero precursors.
           - delayed_neutrons: bool, default=True
             Alias of ``use_precursors``. Give at most one of the two names.
+          - use_emitters: bool, default=True
+            Enable the decay sources of the emitter families in the cross sections. Steady-state
+            and k-eigenvalue solves add the equilibrium source of each family, the particles
+            emitted per decay times the production rate, like a transfer. With ``False`` the
+            emitter data are ignored. Time-dependent problems do not support emitters yet: the
+            transient solver refuses active emitters.
           - use_source_moments: bool, default=False
             Use the problem's source moments as the fixed source instead of its
             volumetric and point sources. Provide them (e.g. with ``ReadSourceMoments``)
@@ -2106,6 +2112,12 @@ WrapLBS(py::module& slv)
             are discarded.
           - delayed_neutrons: bool, default=True
             Alias of ``use_precursors``. Give at most one of the two names.
+          - use_emitters: bool, default=True
+            Enable the decay sources of the emitter families in the cross sections. Steady-state
+            and k-eigenvalue solves add the equilibrium source of each family, the particles
+            emitted per decay times the production rate, like a transfer. With ``False`` the
+            emitter data are ignored. Time-dependent problems do not support emitters yet: the
+            transient solver refuses active emitters.
           - use_source_moments: bool, default=False
             Use the problem's source moments as the fixed source instead of its
             volumetric and point sources. Provide them (e.g. with ``ReadSourceMoments``)
