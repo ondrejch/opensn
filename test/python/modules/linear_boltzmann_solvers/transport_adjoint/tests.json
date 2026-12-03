@@ -1800,5 +1800,14 @@
         "abs_tol": 1e-09
       }
     ]
+  },
+  {
+    "file": "response_1d_4g_emitters.py",
+    "comment": "Emitter families in adjoint mode: on a 1D four-group fuel-reflector slab whose photons come from emitter families, the photon detector response from the adjoint flux equals the forward response within 1e-10, with one groupset and with separate neutron and photon groupsets",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "EMIT_ADJ_B1_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EMIT_ADJ_B2_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-10}
+    ]
   }
 ]

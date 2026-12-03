@@ -1206,5 +1206,15 @@
         "abs_tol": 1e-04
       }
     ]
+  },
+  {
+    "file": "uncollided_emitter_source.py",
+    "comment": "The first-collision source includes the equilibrium decay source of emitter families (moment 0 only), forward and transposed in adjoint mode: the flux equals that of the medium with the equivalent transfer",
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "UncollidedEmitterForwardMaxRelDiff=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "UncollidedEmitterAdjointMaxRelDiff=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "UncollidedEmitterSensitive=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]

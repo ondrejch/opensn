@@ -2048,5 +2048,17 @@
         "abs_tol": 1e-10
       }
     ]
+  },
+  {
+    "file": "transient_emitters_refused.py",
+    "comment": "The transient solver refuses active emitter families (time-dependent problem and steady-state problem switched to time-dependent mode); with use_emitters=False it runs and gives the exact infinite-medium backward Euler update",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "TRANSIENT_EMITTERS_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TRANSIENT_EMITTERS_MODE_SWITCH_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TRANSIENT_EMITTERS_STEADY_PHI_1_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "TRANSIENT_EMITTERS_OFF_PHI_0_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "TRANSIENT_EMITTERS_OFF_PHI_1_MAX=", "goldvalue": 0.0, "abs_tol": 0}
+    ]
   }
 ]

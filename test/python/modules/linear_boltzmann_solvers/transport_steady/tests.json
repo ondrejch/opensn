@@ -3356,5 +3356,42 @@
       {"type": "KeyValuePair", "key": "PTYPES_NE_CSDA_REFUSED=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "PTYPES_NO_SIGMA_A_REFUSED=", "goldvalue": 1, "abs_tol": 0}
     ]
+  },
+  {
+    "file": "transport_1d_emitters_native_xs.py",
+    "comment": "1D infinite medium (reflecting slab) with emitter families read from OpenSn cross-section files: photons from two families with different decay constants (phi = 2, 1.75 exact, within 1e-10 of each), none with use_emitters=False (also after SetXSMap), a family feeding an earlier group with one and with two groupsets (exact fluxes within 1e-10), and the read-only num_emitters property",
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "EMIT_INF2_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_PHI_1_AVG=", "goldvalue": 1.75, "abs_tol": 1.75e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_OFF_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_OFF_PHI_1_MAX=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_OFF_SETXSMAP_PHI_1_MAX=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS1_PHI_0_AVG=", "goldvalue": 2.857142857142857, "abs_tol": 2.857142857142857e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS1_PHI_1_AVG=", "goldvalue": 10.714285714285715, "abs_tol": 1.0714285714285717e-09},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS2_PHI_0_AVG=", "goldvalue": 2.857142857142857, "abs_tol": 2.857142857142857e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS2_PHI_1_AVG=", "goldvalue": 10.714285714285715, "abs_tol": 1.0714285714285717e-09},
+      {"type": "KeyValuePair", "key": "EMIT_NUM_EMITTERS=", "goldvalue": 2, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EMIT_NUM_EMITTERS_READ_ONLY=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_1d_emitters_native_xs.py",
+    "comment": "Same as transport_1d_emitters_native_xs on two ranks",
+    "outfileprefix": "transport_1d_emitters_native_xs_np2",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "EMIT_INF2_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_PHI_1_AVG=", "goldvalue": 1.75, "abs_tol": 1.75e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_OFF_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_OFF_PHI_1_MAX=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EMIT_INF2_OFF_SETXSMAP_PHI_1_MAX=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS1_PHI_0_AVG=", "goldvalue": 2.857142857142857, "abs_tol": 2.857142857142857e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS1_PHI_1_AVG=", "goldvalue": 10.714285714285715, "abs_tol": 1.0714285714285717e-09},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS2_PHI_0_AVG=", "goldvalue": 2.857142857142857, "abs_tol": 2.857142857142857e-10},
+      {"type": "KeyValuePair", "key": "EMIT_INF3_GS2_PHI_1_AVG=", "goldvalue": 10.714285714285715, "abs_tol": 1.0714285714285717e-09},
+      {"type": "KeyValuePair", "key": "EMIT_NUM_EMITTERS=", "goldvalue": 2, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EMIT_NUM_EMITTERS_READ_ONLY=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]
