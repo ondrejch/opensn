@@ -545,8 +545,9 @@ Emitter Families: Decay Sources
 An emitter family is a nuclide, made by fission or by activation, whose decay
 emits particles, such as the delayed photons of fission products or the decay
 photons of an activated structure. Emitter families are decay sources apart from
-the delayed-neutron precursors: they are not fission data, they emit no
-neutrons, and they enter neither the fission production nor the production
+the delayed-neutron precursors: they are not fission data, they emit
+particles other than neutrons (the file must say so with ``PARTICLE_TYPES``),
+and they enter neither the fission production nor the production
 matrix. A native file describes them with the header ``NUM_EMITTERS`` and three
 sections:
 
@@ -618,7 +619,10 @@ scattering sources, like a transfer from :math:`g'` to :math:`g` of strength
 the first-collision source of an uncollided flux includes it. An emitter
 coupling from a later groupset to an earlier one disables the one-pass
 across-groupset stop, as a transfer does. The source does not enter the
-fission production, so the families do not change the neutron balance.
+fission production. When the spectra vanish in the neutron groups, as
+``PARTICLE_TYPES`` enforces, the families do not change the neutron balance;
+without that section a spectrum entry in a neutron group adds neutrons and
+changes the flux and k.
 
 In an adjoint solve the source is transposed: the rate of family :math:`j` is
 :math:`\sum_{g'} S_{jg'}\phi^\dagger_{g'}`, and the source in group :math:`g` is
@@ -649,6 +653,10 @@ solver refuses a problem whose cross sections hold emitter families while
 ``use_emitters`` is ``True``, with an error that tells the user to set
 ``use_emitters`` to ``False``. The source is the equilibrium rate, so it does
 not describe a decay that follows a change in flux.
+
+CMFD acceleration includes the emitter families, forward and adjoint: the
+coarse operator carries the equivalent transfer
+:math:`\sum_j S_{jg} P_{jg'}` while ``use_emitters`` is ``True``.
 
 Loading OpenMC MGXS Files
 =========================
