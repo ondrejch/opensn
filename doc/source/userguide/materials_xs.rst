@@ -539,6 +539,117 @@ unchanged.
    intend. In the file above the inference would give 0.2 for the neutron group
    (1.0 - 0.5 - 0.3), which is not its absorption of 0.5.
 
+Emitter Families: Decay Sources
+-------------------------------
+
+An emitter family is a nuclide, made by fission or by activation, whose decay
+emits particles, such as the delayed photons of fission products or the decay
+photons of an activated structure. Emitter families are decay sources apart from
+the delayed-neutron precursors: they are not fission data, they emit no
+neutrons, and they enter neither the fission production nor the production
+matrix. A native file describes them with the header ``NUM_EMITTERS`` and three
+sections:
+
+* ``NUM_EMITTERS n`` (header; at most once; between 0 and 1000): the number of
+  families. A negative value, a value above 1000, and a second header are
+  errors.
+* ``EMITTER_DECAY_CONSTANTS_BEGIN`` ... ``_END``: one ``j value`` entry per
+  family, the decay constant in 1/s. Values must be positive and finite.
+* ``EMITTER_PRODUCTION_BEGIN`` ... ``_END``: ``J_G_VAL j g value`` entries, the
+  atoms of family ``j`` made per unit flux in group ``g``. Values must be
+  non-negative. One entry covers a fission yield and an activation reaction
+  alike.
+* ``EMITTER_SPECTRA_BEGIN`` ... ``_END``: ``J_G_VAL j g value`` entries, the
+  particles emitted per decay of family ``j`` into group ``g``. Values must be
+  non-negative. The spectra are not normalized: the sum over ``g`` is the
+  number of particles per decay and may be above or below 1.
+
+Each section may appear once. ``NUM_EMITTERS`` must come before the sections,
+and ``NUM_GROUPS`` before the production and spectra. A positive
+``NUM_EMITTERS`` needs all three sections; a file with ``NUM_EMITTERS 0`` or
+without the header has no families and reads as before. If the file has a
+``PARTICLE_TYPES`` section, every spectrum entry in a neutron group must be
+zero, and the error names the family and the group.
+
+The production is a macroscopic rate coefficient: with the units of a cross
+section, times the group flux, it gives the atoms made per unit volume and
+time. The density of the material is therefore already in it. The spectra are
+in particles per decay.
+
+.. code-block:: none
+
+   NUM_GROUPS 2
+   NUM_MOMENTS 1
+   NUM_EMITTERS 1
+
+   PARTICLE_TYPES_BEGIN
+   0 neutron
+   1 photon
+   PARTICLE_TYPES_END
+
+   EMITTER_DECAY_CONSTANTS_BEGIN
+   0 0.1
+   EMITTER_DECAY_CONSTANTS_END
+
+   EMITTER_PRODUCTION_BEGIN
+   J_G_VAL 0 0 0.05
+   EMITTER_PRODUCTION_END
+
+   EMITTER_SPECTRA_BEGIN
+   J_G_VAL 0 1 1.0
+   EMITTER_SPECTRA_END
+
+The sections for ``SIGMA_T`` and the transfers are as in the previous example
+and are left out.
+
+**Steady source.** In steady-state and k-eigenvalue problems a family is at
+equilibrium: its decay rate :math:`\lambda_j E_j` equals its production rate
+:math:`\sum_{g'} P_{jg'}\phi_{g'}`, so the decay constant cancels and the
+source in group :math:`g` is
+
+.. math::
+
+   q_g = \sum_j S_{jg} \sum_{g'} P_{jg'}\,\phi_{g'},
+
+with :math:`P_{jg'}` the production and :math:`S_{jg}` the spectrum. The source
+is isotropic (only the zeroth moment receives it). It is applied with the
+scattering sources, like a transfer from :math:`g'` to :math:`g` of strength
+:math:`\sum_j S_{jg} P_{jg'}`, in the across- and within-groupset terms, and
+the first-collision source of an uncollided flux includes it. An emitter
+coupling from a later groupset to an earlier one disables the one-pass
+across-groupset stop, as a transfer does. The source does not enter the
+fission production, so the families do not change the neutron balance.
+
+In an adjoint solve the source is transposed: the rate of family :math:`j` is
+:math:`\sum_{g'} S_{jg'}\phi^\dagger_{g'}`, and the source in group :math:`g` is
+:math:`\sum_j P_{jg}` times that rate. The decay constant cancels there too.
+See :doc:`adjoint_response` for the adjoint mode.
+
+**Combine and Scale.** ``Combine`` keeps the emitter families of every input as
+separate families, in input order, whether or not the input is fissionable. It
+multiplies the production of each family by the density of its input and keeps
+the decay constant and the spectrum unchanged, so the combined material may
+hold more families than any input. ``Scale`` leaves the emitter families
+unscaled, as they are not fission data. The Python property
+``MultiGroupXS.num_emitters`` gives the number of families.
+
+**Option.** The problem option ``use_emitters`` (default ``True``) turns the
+decay sources on. With ``False`` the emitter data are ignored, as if the cross
+sections had none.
+
+.. code-block:: python
+
+   problem = DiscreteOrdinatesProblem(
+       # ...
+       options={"use_emitters": True},
+   )
+
+**Limits.** Time-dependent problems do not support emitters yet. The transient
+solver refuses a problem whose cross sections hold emitter families while
+``use_emitters`` is ``True``, with an error that tells the user to set
+``use_emitters`` to ``False``. The source is the equilibrium rate, so it does
+not describe a decay that follows a change in flux.
+
 Loading OpenMC MGXS Files
 =========================
 
