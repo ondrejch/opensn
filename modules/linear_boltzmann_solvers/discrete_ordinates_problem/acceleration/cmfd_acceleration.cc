@@ -1482,6 +1482,24 @@ CMFDAcceleration::BuildHomogenizedXS(const std::vector<double>& phi, const bool 
   assembled_delayed_production_ = UseDelayedNeutronProduction(do_problem_);
   const bool adjoint = assembled_adjoint_;
   const auto& xs_map = assembled_xs_map_;
+  // The transport source applies the decay of emitter families like a transfer from gp to g, so
+  // their equivalent transfer enters the removal and the scattering.
+  assembled_emitter_transfers_.clear();
+  const bool use_emitters = UseEmitters(do_problem_);
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    auto& entries = assembled_emitter_transfers_[block_id];
+    if (not use_emitters or xs->GetNumEmitters() == 0)
+      continue;
+    for (unsigned int g = 0; g < num_groups_; ++g)
+      for (unsigned int gp = 0; gp < num_groups_; ++gp)
+      {
+        const double value =
+          adjoint ? ComputeEmitterTransfer(*xs, gp, g) : ComputeEmitterTransfer(*xs, g, gp);
+        if (value != 0.0)
+          entries.push_back({g, gp, value});
+      }
+  }
   for (auto& coarse_xs : homogenized_xs_)
     for (auto& material : coarse_xs.materials)
       std::fill(material.weights.begin(), material.weights.end(), 0.0);
@@ -1582,6 +1600,19 @@ CMFDAcceleration::BuildHomogenizedXS(const std::vector<double>& phi, const bool 
             if (gp >= g_begin and gp < g_end)
               removal -= sigma_s * material.weights[gp];
         }
+        // The entries are ordered by destination group, so those of this coarse group are
+        // contiguous.
+        const auto& emitter_transfers = assembled_emitter_transfers_.at(material.block_id);
+        const auto first =
+          std::lower_bound(emitter_transfers.begin(),
+                           emitter_transfers.end(),
+                           g_begin,
+                           [](const EmitterTransferEntry& entry, const unsigned int group)
+                           { return entry.to_group < group; });
+        for (auto entry = first; entry != emitter_transfers.end() and entry->to_group < g_end;
+             ++entry)
+          if (entry->from_group >= g_begin and entry->from_group < g_end)
+            removal -= entry->value * material.weights[entry->from_group];
       }
       coarse_xs.removal[cg] = removal;
 
@@ -1660,6 +1691,9 @@ CMFDAcceleration::ComputeCoarseScattering(const CoarseCellXS& coarse_xs,
       for (const auto& [_, gp, sigma_s] : scattering.Row(g))
         matrix[row + gp / group_aggregation_size_] += sigma_s * material.weights[gp];
     }
+    for (const auto& [g, gp, value] : assembled_emitter_transfers_.at(material.block_id))
+      matrix[static_cast<std::size_t>(g / group_aggregation_size_) * n +
+             gp / group_aggregation_size_] += value * material.weights[gp];
   }
 }
 

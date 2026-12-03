@@ -639,10 +639,9 @@ XSFile::Read()
   if (not chi_.empty() and not chi_prompt_.empty())
     OpenSnLogicalError("Ambiguous fission spectrum. Both CHI and CHI_PROMPT were specified.");
 
-  if (num_emitters_ > 0)
-    OpenSnLogicalErrorIf(emitter_decay_constants_.empty() or emitter_production_.empty() or
-                           emitter_spectra_.empty(),
-                         "Error reading OpenSn cross-section file \"" + file_name_ +
+  if (num_emitters_ > 0 and
+      (emitter_decay_constants_.empty() or emitter_production_.empty() or emitter_spectra_.empty()))
+    throw std::logic_error("Error reading OpenSn cross-section file \"" + file_name_ +
                            "\".\nEMITTER_DECAY_CONSTANTS, EMITTER_PRODUCTION, and EMITTER_SPECTRA "
                            "must all be given when NUM_EMITTERS is positive.");
 

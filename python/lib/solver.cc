@@ -3236,7 +3236,10 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     The diagonal is the within-group transfer, which the operator already accounts for in the
     removal coefficient. In adjoint mode the matrix is the transpose used by the adjoint
-    operator. The operator lifecycle, exceptions, and collectivity are as for
+    operator. When ``use_emitters`` was true at the last assembly, the transfers include the
+    equivalent transfer of the emitter families, ``sum_j S_j[g] P_j[gp]`` from fine group ``gp``
+    to ``g`` (transposed in adjoint mode), and so does the removal coefficient within a coarse
+    group. The operator lifecycle, exceptions, and collectivity are as for
     :py:meth:`GetHomogenizedRemovalXS`.
 
     Parameters

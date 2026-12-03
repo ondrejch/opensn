@@ -46,6 +46,11 @@ public:
    * volume-weighted operator; each active power iteration reassembles it from that iteration's
    * transport iterate before the correction is applied. Not collective.
    *
+   * The removal coefficient is the total cross section minus the transfers that stay within the
+   * coarse group. When use_emitters was true at the last assembly, those transfers include the
+   * equivalent transfer of the emitter families, sum_j S_j[g] P_j[gp] from fine group gp to g
+   * (transposed in adjoint mode), as the transport source applies it.
+   *
    * \param coarse_cell_global_id Global id of a coarse cell owned by the calling rank.
    * \return One removal coefficient per CMFD energy group.
    * \throw std::invalid_argument If the coarse cell is not owned by the calling rank.
@@ -68,7 +73,9 @@ public:
    *
    * The matrix is condensed on demand from the cross-section objects of the last assembly, which
    * the problem shares. Replacing the problem's cross sections does not change it, but changing
-   * those objects in place does.
+   * those objects in place does. When use_emitters was true at the last assembly, the matrix also
+   * includes the equivalent transfer of the emitter families, sum_j S_j[g] P_j[gp] from fine group
+   * gp to g (transposed in adjoint mode), which is stored at the assembly and does not change.
    *
    * \param coarse_cell_global_id Global id of a coarse cell owned by the calling rank.
    * \return Row-major matrix whose entry [g, gp] is the transfer from coarse group gp to g. The
@@ -138,6 +145,15 @@ private:
     double volume = 0.0;
     /// Per-transport-group weight of the region in the homogenization of its coarse group.
     std::vector<double> weights;
+  };
+
+  /// One nonzero entry of the equivalent emitter transfer of a material, from fine group from_group
+  /// to fine group to_group.
+  struct EmitterTransferEntry
+  {
+    unsigned int to_group = 0;
+    unsigned int from_group = 0;
+    double value = 0.0;
   };
 
   /// Homogenization data of one coarse cell. Transfer and production matrices are condensed on
@@ -324,6 +340,12 @@ private:
   BlockID2XSMap assembled_xs_map_;
   bool assembled_adjoint_ = false;
   bool assembled_delayed_production_ = false;
+  /**
+   * Per block, the nonzero entries of the equivalent emitter transfer sum_j S_j[g] P_j[gp] from
+   * fine group gp to fine group g (transposed in adjoint mode) at the last assembly, ordered by g
+   * and then gp. Empty for a block without emitter families or when use_emitters was false.
+   */
+  std::map<unsigned int, std::vector<EmitterTransferEntry>> assembled_emitter_transfers_;
   /// Per local fine cell, the destination rank and record of its homogenization flux integrals.
   std::vector<std::pair<int, std::size_t>> homogenization_send_records_;
   /// Number of (coarse cell, block) homogenization records sent to each rank.
