@@ -20,6 +20,10 @@ R = <q, phi_adj> with the adjoint flux moments; the adjoint source of the family
 of the forward one, from the photon groups into the neutron groups, from the later groupset into
 the earlier one with two groupsets.
 
+Both solves use l_abs_tol = ags_tolerance = 1e-14. The difference of the two responses is set by
+these iteration tolerances (about 2e-11 at 1e-12), so the tighter setting keeps it far below the
+bound.
+
 Checks:
   EMIT_ADJ_<V>_REL_DIFF: |R_adj / R_fwd - 1| for one groupset [0, 3] (V = B1) and for the
     groupsets [0, 1] and [2, 3] (V = B2), at most 1e-10.
@@ -102,7 +106,7 @@ def make_problem(grid, xs_map, groups, adjoint, source):
     groupset = {
         "angular_quadrature": quad,
         "inner_linear_method": "petsc_gmres",
-        "l_abs_tol": 1.0e-12,
+        "l_abs_tol": 1.0e-14,
         "l_max_its": 1000,
         "gmres_restart_interval": 30,
     }
@@ -116,7 +120,7 @@ def make_problem(grid, xs_map, groups, adjoint, source):
         options={
             "adjoint": adjoint,
             "ags_convergence_check": "l2",
-            "ags_tolerance": 1.0e-12,
+            "ags_tolerance": 1.0e-14,
             "max_ags_iterations": 100,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
