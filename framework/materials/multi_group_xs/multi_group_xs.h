@@ -76,10 +76,25 @@ public:
   };
 
   /**
+   * A struct containing data for an emitter family: nuclides, made by fission or activation, whose
+   * decay emits particles. In steady-state and k-eigenvalue problems the family is at equilibrium,
+   * so its decay rate equals its production rate and the decay constant cancels.
+   */
+  struct Emitter
+  {
+    /// Decay constant in 1/s.
+    double decay_constant = 0.0;
+    /// Atoms of the family produced per unit flux in each group (a production cross section).
+    std::vector<double> production;
+    /// Particles emitted per decay into each group.
+    std::vector<double> spectrum;
+  };
+
+  /**
    * Scale the cross sections by the specified factor.
    *
    * @note Scaling factors do not compound. Each time this routine is called, the cross sections
-   *       are scaled from the original, unscaled data.
+   *       are scaled from the original, unscaled data. Emitter families are not scaled.
    */
   void Scale(double factor);
 
@@ -119,6 +134,8 @@ public:
   unsigned int GetScatteringOrder() const { return scattering_order_; }
 
   unsigned int GetNumPrecursors() const { return num_precursors_; }
+
+  unsigned int GetNumEmitters() const { return static_cast<unsigned int>(emitters_.size()); }
 
   bool IsFissionable() const { return is_fissionable_; }
 
@@ -228,6 +245,12 @@ public:
   }
 
   const std::vector<Precursor>& GetPrecursors() const { return precursors_; }
+
+  /**
+   * Returns the emitter families. They are not fission data: they enter neither the fission
+   * production nor the production matrix, and Scale leaves them unscaled.
+   */
+  const std::vector<Emitter>& GetEmitters() const { return emitters_; }
 
   const std::vector<double>& GetInverseVelocity() const { return inv_velocity_; }
 
@@ -343,6 +366,8 @@ private:
   /// Inverse velocity
   std::vector<double> inv_velocity_;
   std::vector<Precursor> precursors_;
+  /// Emitter families
+  std::vector<Emitter> emitters_;
   /// Sparse scattering matrix
   std::vector<SparseMatrix> transfer_matrices_;
   std::vector<SparseMatrix> transposed_transfer_matrices_;
@@ -465,7 +490,9 @@ public:
    * When the result has particle types, an input without them that transfers between groups of
    * different species is rejected, since its absorption counts that transfer as a loss, and the
    * combined fission data must vanish outside the neutron groups (std::invalid_argument
-   * otherwise), as for a typed input.
+   * otherwise), as for a typed input. The emitter families of every input are kept as separate
+   * families, with their production weighted by the density and their decay constant and spectrum
+   * unchanged.
    */
   static MultiGroupXS
   Combine(const std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>& combinations);

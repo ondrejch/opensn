@@ -1056,6 +1056,8 @@ DiscreteOrdinatesProblem::AddFirstCollisionSource(const std::uint64_t cell_local
   // The first-collision fission source includes delayed production as the transport fission
   // source does.
   const bool delayed = fission and UseDelayedNeutronProduction(*this);
+  // The emitter decay source acts like a transfer, so the first-collision source includes it.
+  const bool emitters = ell == 0 and UseEmitters(*this) and xs.GetNumEmitters() > 0;
   for (std::size_t k = 0; k < destination.size(); ++k)
   {
     const auto g = first_group + k;
@@ -1065,6 +1067,11 @@ DiscreteOrdinatesProblem::AddFirstCollisionSource(const std::uint64_t cell_local
       for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
         if (gp < num_groups_)
           rhs += sigma_sm * uncollided[gp];
+
+    if (emitters)
+      for (size_t gp = 0; gp < num_groups_; ++gp)
+        rhs += (adjoint ? ComputeEmitterTransfer(xs, gp, g) : ComputeEmitterTransfer(xs, g, gp)) *
+               uncollided[gp];
 
     if (fission)
     {

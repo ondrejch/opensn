@@ -129,6 +129,12 @@ SourceFunction::operator()(const LBSGroupset& groupset,
     const auto& F = xs.GetProductionMatrix(adjoint);
     const auto& precursors = xs.GetPrecursors();
     const auto& nu_delayed_sigma_f = xs.GetNuDelayedSigmaF();
+    const auto& emitters = xs.GetEmitters();
+
+    // Emitter families at equilibrium act like a transfer: the decay source sum_j S_jg r_j is
+    // applied with the scattering sources. In adjoint mode it is transposed.
+    const bool apply_emitter_src = UseEmitters(lbs_problem_) and not emitters.empty() and
+                                   (apply_ags_scatter_src_ or apply_wgs_scatter_src_);
 
     // Delayed emission spectrum of the cell, weighted by the precursor yields, for the delayed
     // fission source
@@ -174,6 +180,18 @@ SourceFunction::operator()(const LBSGroupset& groupset,
             not ext_src_moments_local.empty())
           fixed_src_moments_ = &ext_src_moments_local[uk_map];
 
+        // Emitters decay isotropically, so only the ell = 0 moments get a decay source. The rates
+        // read the groups of the scattering terms applied, which are gathered here.
+        const bool apply_emitter_moment_src = apply_emitter_src and ell == 0;
+        if (apply_emitter_moment_src)
+        {
+          const auto emitter_first = apply_ags_scatter_src_ ? first_grp_ : gs_i_;
+          const auto emitter_last = apply_ags_scatter_src_ ? last_grp_ : gs_f_;
+          for (auto gp = emitter_first; gp <= emitter_last; ++gp)
+            phi_node_moment_[gp] = phi_group_blocks_[gp][transport_view.MapBlockDOF(i, m, gp)];
+          ComputeEmitterRates(emitters, phi_node_moment_.data(), adjoint);
+        }
+
         // Loop over groupset groups
         for (auto g = gs_i_; g <= gs_f_; ++g)
         {
@@ -206,6 +224,10 @@ SourceFunction::operator()(const LBSGroupset& groupset,
                   rhs += sigma_sm * phi_gs[gp - gs_i_];
                 }
           }
+
+          // Apply emitter decay sources
+          if (apply_emitter_moment_src)
+            rhs += EmitterSource(emitters, adjoint);
 
           // Apply fission sources
           if (xs.IsFissionable() and ell == 0)
@@ -265,6 +287,41 @@ SourceFunction::DelayedFission(const PrecursorList& precursors,
       value +=
         delayed_spectrum_[adjoint ? gp : g_] * nu_delayed_sigma_f[adjoint ? g_ : gp] * phi[gp];
 
+  return value;
+}
+
+void
+SourceFunction::ComputeEmitterRates(const EmitterList& emitters,
+                                    const double* phi,
+                                    const bool adjoint)
+{
+  emitter_rates_.assign(emitters.size(), 0.0);
+  for (size_t j = 0; j < emitters.size(); ++j)
+  {
+    const auto& from = adjoint ? emitters[j].spectrum : emitters[j].production;
+    double rate = 0.0;
+    if (apply_ags_scatter_src_)
+      for (auto gp = first_grp_; gp <= last_grp_; ++gp)
+        if (gp < gs_i_ or gp > gs_f_)
+          rate += from[gp] * phi[gp];
+
+    if (apply_wgs_scatter_src_)
+      for (auto gp = gs_i_; gp <= gs_f_; ++gp)
+        rate += from[gp] * phi[gp];
+
+    emitter_rates_[j] = rate;
+  }
+}
+
+double
+SourceFunction::EmitterSource(const EmitterList& emitters, const bool adjoint) const
+{
+  double value = 0.0;
+  for (size_t j = 0; j < emitters.size(); ++j)
+  {
+    const auto& to = adjoint ? emitters[j].production : emitters[j].spectrum;
+    value += to[g_] * emitter_rates_[j];
+  }
   return value;
 }
 

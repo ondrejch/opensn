@@ -59,6 +59,21 @@ public:
                                 const double* phi,
                                 std::size_t node_id) const;
 
+  using EmitterList = std::vector<MultiGroupXS::Emitter>;
+  /**
+   * Computes the rate of each emitter family at a node from the flux moments: the production
+   * sum_g' P_jg' phi_g' (forward), or sum_g' S_jg' phi_g' (adjoint). The groups outside the
+   * groupset count under the across-groupset scattering flag and those inside under the
+   * within-groupset flag, as for a transfer.
+   */
+  void ComputeEmitterRates(const EmitterList& emitters, const double* phi, bool adjoint);
+
+  /**
+   * Returns the equilibrium decay source of the emitter families in the current group from the
+   * rates of ComputeEmitterRates: sum_j S_jg r_j (forward), or sum_j P_jg r_j (adjoint).
+   */
+  double EmitterSource(const EmitterList& emitters, bool adjoint) const;
+
   virtual void AddAdditionalSources(const LBSGroupset& groupset,
                                     const GroupsetBlockedSpan<double>& q,
                                     const GroupsetBlockedSpan<const double>& phi,
@@ -113,6 +128,8 @@ protected:
   double cell_volume_ = 0.0;
   /// Delayed emission spectrum of the current cell, weighted by the precursor yields.
   std::vector<double> delayed_spectrum_;
+  /// Rates of the emitter families at the current node and moment.
+  std::vector<double> emitter_rates_;
   unsigned int g_ = 0;
   /// Fixed source of the current node and moment, indexed by group relative to gs_i_.
   const double* fixed_src_moments_ = nullptr;

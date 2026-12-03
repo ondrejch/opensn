@@ -144,6 +144,16 @@ HasPrecursorData(const DiscreteOrdinatesProblem& do_problem)
   return false;
 }
 
+bool
+HasEmitterData(const DiscreteOrdinatesProblem& do_problem)
+{
+  for (const auto& [_, xs] : do_problem.GetBlockID2XSMap())
+    if (xs->GetNumEmitters() > 0)
+      return true;
+
+  return false;
+}
+
 } // namespace
 
 InputParameters
@@ -356,6 +366,12 @@ TransientSolver::CheckRequirements(std::vector<std::string>& errors) const
 
   if (bdf2_ and theta_specified_)
     errors.emplace_back("`theta` applies only to time_scheme=\"theta\".");
+
+  // The source of an emitter family is its equilibrium decay rate, which holds in steady-state and
+  // k-eigenvalue problems only.
+  if (UseEmitters(*do_problem_) and HasEmitterData(*do_problem_))
+    errors.emplace_back("Emitter families are not supported in time-dependent problems. Set "
+                        "options.use_emitters to false.");
 }
 
 void

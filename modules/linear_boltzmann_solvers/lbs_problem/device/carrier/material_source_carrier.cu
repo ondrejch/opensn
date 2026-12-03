@@ -349,6 +349,14 @@ MaterialSourceCarrier::Supports(const LBSProblem& lbs_problem, SourceFlags terms
   // materials the fission terms are zero, whatever the precursor setting.
   if (not scatter or (fission and any_fissionable_ and lbs_problem.GetOptions().use_precursors))
     return false;
+  // The decay sources of emitter families are built on the host only.
+  if (lbs_problem.GetOptions().use_emitters)
+    for (const auto& [block_id, xs] : xs_map)
+    {
+      static_cast<void>(block_id);
+      if (xs->GetNumEmitters() > 0)
+        return false;
+    }
   for (const auto type : {APPLY_WGS_SCATTER_SOURCES,
                           APPLY_AGS_SCATTER_SOURCES,
                           APPLY_WGS_FISSION_SOURCES,

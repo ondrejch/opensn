@@ -30,6 +30,16 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
   mgxs.energy_deposition_ = xsf.energy_deposition_;
   mgxs.particle_types_ = xsf.particle_types_;
 
+  // Emitter families are kept whether or not the material is fissionable: activation makes them
+  // too.
+  mgxs.emitters_.resize(xsf.num_emitters_);
+  for (unsigned int j = 0; j < xsf.num_emitters_; ++j)
+  {
+    mgxs.emitters_[j].decay_constant = xsf.emitter_decay_constants_[j];
+    mgxs.emitters_[j].production = xsf.emitter_production_[j];
+    mgxs.emitters_[j].spectrum = xsf.emitter_spectra_[j];
+  }
+
   // Determine if the material is fissionable. Cross-section data merely being present in
   // the data file is not sufficient. Some files may include a uniformly-zero SIGMA_F block
   // for consistency across fissile and non-fissile materials, and such a material has no
