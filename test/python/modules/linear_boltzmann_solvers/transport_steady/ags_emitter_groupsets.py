@@ -45,6 +45,11 @@ max_ags_iterations = 1, judged by IsConverged(); "full" is the default iteration
       1.0, one family made in group 2 (0.5) emitting into group 0 (1.0). Group 2 is not simulated,
       so the family couples nothing: one pass is exact, phi = 1, 0.5.
   A7  A1 with use_emitters = False: phi = 2, 7.5, and one pass is exact (no reason logged).
+  A8  Two groups, sigma_t 1, no transfers, SIGMA_A 1.0 and 1.0, two families: the first made in
+      group 0 (0.5) emitting into group 1 (1.0), with the order, and the second made in group 1
+      (0.2) emitting into group 0 (1.0), against it; source in group 0:
+        phi_0 = 1 + 0.2 phi_1,  phi_1 = 0.5 phi_0,  phi = 10/9, 5/9.
+      Only the second family blocks one pass, so every family must be counted.
 
 Checks for each run R:
   AG_<R>_CONVERGED: 1 when the solve converged.
@@ -126,6 +131,8 @@ XS = {
     "A5": xs_file([1.0, 1.0], [1.0, 0.7], [(1, 0, 0.3)], [(0.3, {0: 0.5}, {1: 1.0})]),
     "A6": xs_file([1.0, 1.0, 1.0], [0.5, 1.0, 1.0], [(0, 1, 0.5)],
                   [(0.3, {2: 0.5}, {0: 1.0})]),
+    "A8": xs_file([1.0, 1.0], [1.0, 1.0], [],
+                  [(0.3, {0: 0.5}, {1: 1.0}), (0.7, {1: 0.2}, {0: 1.0})]),
 }
 
 EXACT = {
@@ -136,6 +143,7 @@ EXACT = {
     "A5": [20.0 / 17.0, 10.0 / 17.0],
     "A6": [1.0, 0.5],
     "A7": [2.0, 7.5],
+    "A8": [10.0 / 9.0, 5.0 / 9.0],
 }
 
 # name: (data, groupsets, source group, options); one_pass sets max_ags_iterations = 1.
@@ -157,10 +165,13 @@ RUNS = {
     "A5_FULL": ("A5", [(0, 0), (1, 1)], 0, {}),
     "A6_ONE": ("A6", [(0, 0), (1, 1)], 0, {"one_pass": True, "num_groups": 2}),
     "A7_ONE": ("A1", [(0, 0), (1, 1)], 0, {"one_pass": True, "use_emitters": False}),
+    "A8_ONE": ("A8", [(0, 0), (1, 1)], 0, {"one_pass": True}),
+    "A8_FULL": ("A8", [(0, 0), (1, 1)], 0, {}),
 }
 # Runs whose flux is compared with the exact values (the others stop after an inexact pass).
 EXACT_RUNS = {"A1_FULL": "A1", "A2_DESC_ONE": "A2", "A3_AUTO_ONE": "A3", "A4_GS4_FULL": "A4",
-              "A4_GS2_ONE": "A4", "A5_FULL": "A5", "A6_ONE": "A6", "A7_ONE": "A7"}
+              "A4_GS2_ONE": "A4", "A5_FULL": "A5", "A6_ONE": "A6", "A7_ONE": "A7",
+              "A8_FULL": "A8"}
 
 _libc = ctypes.CDLL(None)
 

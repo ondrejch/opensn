@@ -3393,8 +3393,7 @@
       {"type": "KeyValuePair", "key": "EMIT_NUM_EMITTERS=", "goldvalue": 2, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "EMIT_NUM_EMITTERS_READ_ONLY=", "goldvalue": 1, "abs_tol": 0}
     ]
-  }
-,
+  },
   {
     "file": "ags_emitter_groupsets.py",
     "comment": "Emitter families in the across-groupset iteration, in 1D infinite media with exact fluxes: a family feeding an earlier groupset makes one pass inexact and is named in the AGS log with the reverse order (forward and adjoint) or the groups that must share a groupset, a family running with the order keeps the reverse order inexact, a family made in a group the problem does not simulate couples nothing, and use_emitters=False turns the coupling off; one-pass and converged fluxes within 1e-10 of the exact values",
@@ -3479,7 +3478,17 @@
       {"type": "KeyValuePair", "key": "AG_A7_ONE_PHI_0_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "AG_A7_ONE_PHI_1_AVG_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "AG_A7_ONE_PHI_1_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
-      {"type": "KeyValuePair", "key": "AG_A7_ONE_REASON_LINES=", "goldvalue": 0, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "AG_A7_ONE_REASON_LINES=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "AG_A8_ONE_CONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "AG_A8_ONE_REASON_LINES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "StrCompare", "key": "AG_A8_ONE_REASON [AGS will iterate because group 1 feeds group 0 through an emitter family in an earlier groupset. Use one groupset for a single pass.]"},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_0_AVG_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_0_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_1_AVG_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_1_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_REASON_LINES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "StrCompare", "key": "AG_A8_FULL_REASON [AGS will iterate because group 1 feeds group 0 through an emitter family in an earlier groupset. Use one groupset for a single pass.]"}
     ]
   },
   {
@@ -3567,7 +3576,17 @@
       {"type": "KeyValuePair", "key": "AG_A7_ONE_PHI_0_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "AG_A7_ONE_PHI_1_AVG_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "AG_A7_ONE_PHI_1_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
-      {"type": "KeyValuePair", "key": "AG_A7_ONE_REASON_LINES=", "goldvalue": 0, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "AG_A7_ONE_REASON_LINES=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "AG_A8_ONE_CONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "AG_A8_ONE_REASON_LINES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "StrCompare", "key": "AG_A8_ONE_REASON [AGS will iterate because group 1 feeds group 0 through an emitter family in an earlier groupset. Use one groupset for a single pass.]"},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_0_AVG_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_0_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_1_AVG_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_PHI_1_MAX_REL_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "AG_A8_FULL_REASON_LINES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "StrCompare", "key": "AG_A8_FULL_REASON [AGS will iterate because group 1 feeds group 0 through an emitter family in an earlier groupset. Use one groupset for a single pass.]"}
     ]
   }
 ]
