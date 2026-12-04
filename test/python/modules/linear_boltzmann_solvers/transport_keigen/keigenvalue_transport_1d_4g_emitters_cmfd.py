@@ -17,7 +17,19 @@ Two sets of spectra (particles per decay):
   nfed  also 0.05 into group 0 and 0.1 into group 1, without PARTICLE_TYPES. The family then
         feeds the neutron groups, also from group 1 into group 0, and the emitter transfers
         S_g P_g' lie within a coarse group as well as across coarse groups.
-At equilibrium the family is the transfer S_g P_g' from g' to g. Each case is solved by
+Two further sets give each material two families whose yields and spectra differ
+(production by group 0 and 1; spectrum into groups 0 to 3):
+  fuel       family 0: decay constant 0.1,  production 0.02, 0.03;   two [0, 0, 0.9, 0.1],
+                                                                    twonf [0, 0.04, 0.9, 0.1]
+             family 1: decay constant 0.03, production 0, 0.05;      two [0, 0, 0.2, 0.6],
+                                                                    twonf [0.06, 0.02, 0.2, 0.6]
+  reflector  family 0: decay constant 0.5,  production 0, 0.016;     two [0, 0, 0.25, 0.75],
+                                                                    twonf [0, 0.1, 0.25, 0.75]
+             family 1: decay constant 0.05, production 0.004, 0.006; two [0, 0, 0.6, 0.1],
+                                                                    twonf [0.05, 0, 0.6, 0.1]
+  (two with PARTICLE_TYPES, twonf without). The transfer is then the sum over the families,
+  sum_j S_jg P_jg', which differs from the product of the summed spectra and summed yields.
+At equilibrium a family j is the transfer S_jg P_jg' from g' to g. Each case is solved by
 PowerIterationKEigenSolver with CMFDAcceleration (k_tol 1e-12, at most 1000 power iterations) from
 the emitter files (E) and from files with the equivalent transfers in place of the families (T).
 The coarse operators of E and T then hold the same terms, so both converge and agree. Cases
@@ -32,6 +44,10 @@ The coarse operators of E and T then hold the same terms, so both converge and a
   A_ID_STD     std,  adjoint, identity,                   1, [0, 3]
   A_ID_NF      nfed, adjoint, identity,                   1, [0, 3]
   A_GA2_NF     nfed, adjoint, identity,                   2, [0, 3]
+  F_ID_TWO     two,  forward, identity,                   1, [0, 3]
+  F_GA2_TWO    two,  forward, identity,                   2, [0, 3]
+  F_ID_TWONF   twonf, forward, identity,                  1, [0, 3]
+  A_ID_TWONF   twonf, adjoint, identity,                  1, [0, 3]
 
 Checks for each case C:
   EMIT_CMFD_<C>_E_CONVERGED, EMIT_CMFD_<C>_T_CONVERGED: 1 when the solve converged, i.e. k met
@@ -104,6 +120,12 @@ MATERIALS = {
         "fission": {"sigma_f": [0.004, 0.08, 0.0, 0.0], "nu": [2.43, 2.43, 0.0, 0.0],
                     "chi": [1.0, 0.0, 0.0, 0.0]},
         "emitter": {"decay_constant": 0.1, "production": [0.02, 0.08, 0.0, 0.0]},
+        "two_families": [
+            {"decay_constant": 0.1, "production": [0.02, 0.03, 0.0, 0.0],
+             "two": [0.0, 0.0, 0.9, 0.1], "twonf": [0.0, 0.04, 0.9, 0.1]},
+            {"decay_constant": 0.03, "production": [0.0, 0.05, 0.0, 0.0],
+             "two": [0.0, 0.0, 0.2, 0.6], "twonf": [0.06, 0.02, 0.2, 0.6]},
+        ],
     },
     "reflector": {
         "sigma_t": [0.25, 1.20, 0.05, 0.10],
@@ -111,6 +133,12 @@ MATERIALS = {
         "neutron_transfers": [(0, 0, 0.22), (0, 1, 0.028), (1, 1, 1.18)],
         "fission": None,
         "emitter": {"decay_constant": 0.5, "production": [0.0, 0.016, 0.0, 0.0]},
+        "two_families": [
+            {"decay_constant": 0.5, "production": [0.0, 0.016, 0.0, 0.0],
+             "two": [0.0, 0.0, 0.25, 0.75], "twonf": [0.0, 0.1, 0.25, 0.75]},
+            {"decay_constant": 0.05, "production": [0.004, 0.006, 0.0, 0.0],
+             "two": [0.0, 0.0, 0.6, 0.1], "twonf": [0.05, 0.0, 0.6, 0.1]},
+        ],
     },
 }
 SPECIES = ["neutron", "neutron", "photon", "photon"]
@@ -127,6 +155,10 @@ CASES = {
     "A_ID_STD": ("std", True, "identity", 1, [(0, 3)]),
     "A_ID_NF": ("nfed", True, "identity", 1, [(0, 3)]),
     "A_GA2_NF": ("nfed", True, "identity", 2, [(0, 3)]),
+    "F_ID_TWO": ("two", False, "identity", 1, [(0, 3)]),
+    "F_GA2_TWO": ("two", False, "identity", 2, [(0, 3)]),
+    "F_ID_TWONF": ("twonf", False, "identity", 1, [(0, 3)]),
+    "A_ID_TWONF": ("twonf", True, "identity", 1, [(0, 3)]),
 }
 OFF_CASES = ["F_ID_NF", "F_GA2_STD", "A_GA2_NF"]
 
@@ -136,20 +168,29 @@ def section(name, values):
             + [f"{name}_END"])
 
 
+def families(material, spectra):
+    """The emitter families of a material as (decay constant, production, spectrum)."""
+    data = MATERIALS[material]
+    if spectra in SPECTRA:
+        emitter = data["emitter"]
+        return [(emitter["decay_constant"], emitter["production"], SPECTRA[spectra])]
+    return [(f["decay_constant"], f["production"], f[spectra]) for f in data["two_families"]]
+
+
 def transfers(material, spectra, photons):
-    """The moment-0 transfers {(from, to): value}; with photons == "transfers" the family's
-    transfers S_g P_g' are added to the scattering."""
+    """The moment-0 transfers {(from, to): value}; with photons == "transfers" the families'
+    transfers S_jg P_jg' are added to the scattering, one family at a time."""
     data = MATERIALS[material]
     table = {}
     for gf, gt, v in data["neutron_transfers"] + PHOTON_TRANSFERS:
         table[(gf, gt)] = table.get((gf, gt), 0.0) + v
     if photons == "transfers":
-        production = data["emitter"]["production"]
-        for gp in range(NUM_GROUPS):
-            for g in range(NUM_GROUPS):
-                value = SPECTRA[spectra][g] * production[gp]
-                if value != 0.0:
-                    table[(gp, g)] = table.get((gp, g), 0.0) + value
+        for _, production, spectrum in families(material, spectra):
+            for gp in range(NUM_GROUPS):
+                for g in range(NUM_GROUPS):
+                    value = spectrum[g] * production[gp]
+                    if value != 0.0:
+                        table[(gp, g)] = table.get((gp, g), 0.0) + value
     return table
 
 
@@ -157,7 +198,7 @@ def xs_text(material, spectra, photons):
     """photons: "emitters" (the family), "none" (no family) or "transfers"."""
     data = MATERIALS[material]
     lines = [f"NUM_GROUPS {NUM_GROUPS}", "NUM_MOMENTS 1"]
-    if spectra == "std":
+    if spectra in ("std", "two"):
         lines += ["PARTICLE_TYPES_BEGIN"]
         lines += [f"{g} {SPECIES[g]}" for g in range(NUM_GROUPS)]
         lines += ["PARTICLE_TYPES_END"]
@@ -171,13 +212,15 @@ def xs_text(material, spectra, photons):
         for key, name in (("sigma_f", "SIGMA_F"), ("nu", "NU"), ("chi", "CHI")):
             lines += section(name, data["fission"][key])
     if photons == "emitters":
-        emitter = data["emitter"]
-        lines += ["NUM_EMITTERS 1", "EMITTER_DECAY_CONSTANTS_BEGIN",
-                  f"0 {emitter['decay_constant']!r}", "EMITTER_DECAY_CONSTANTS_END",
-                  "EMITTER_PRODUCTION_BEGIN"]
-        lines += [f"J_G_VAL 0 {g} {v!r}" for g, v in enumerate(emitter["production"]) if v != 0.0]
+        fams = families(material, spectra)
+        lines += [f"NUM_EMITTERS {len(fams)}", "EMITTER_DECAY_CONSTANTS_BEGIN"]
+        lines += [f"{j} {decay!r}" for j, (decay, _, _) in enumerate(fams)]
+        lines += ["EMITTER_DECAY_CONSTANTS_END", "EMITTER_PRODUCTION_BEGIN"]
+        lines += [f"J_G_VAL {j} {g} {v!r}" for j, (_, production, _) in enumerate(fams)
+                  for g, v in enumerate(production) if v != 0.0]
         lines += ["EMITTER_PRODUCTION_END", "EMITTER_SPECTRA_BEGIN"]
-        lines += [f"J_G_VAL 0 {g} {v!r}" for g, v in enumerate(SPECTRA[spectra]) if v != 0.0]
+        lines += [f"J_G_VAL {j} {g} {v!r}" for j, (_, _, spectrum) in enumerate(fams)
+                  for g, v in enumerate(spectrum) if v != 0.0]
         lines += ["EMITTER_SPECTRA_END"]
     return "\n".join(lines) + "\n"
 
