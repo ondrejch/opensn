@@ -618,8 +618,10 @@ is isotropic (only the zeroth moment receives it). It is applied with the
 scattering sources, like a transfer from :math:`g'` to :math:`g` of strength
 :math:`\sum_j S_{jg} P_{jg'}`, in the across- and within-groupset terms, and
 the first-collision source of an uncollided flux includes it. An emitter
-pair against the solve order makes the across-groupset iteration iterate, as
-a transfer does, and the iteration names the pair in its log (see
+pair is a (from-group, to-group) transfer through an emitter family. One
+against the solve order makes the across-groupset iteration iterate, as a
+transfer does, and the iteration names the first such blocking pair in its
+log (see
 :ref:`iterative_ags_iterates`). The source does not enter the
 fission production. When the spectra vanish in the neutron groups, as
 ``PARTICLE_TYPES`` enforces, the families do not change the neutron balance;
