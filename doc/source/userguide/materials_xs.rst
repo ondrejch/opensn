@@ -618,8 +618,9 @@ is isotropic (only the zeroth moment receives it). It is applied with the
 scattering sources, like a transfer from :math:`g'` to :math:`g` of strength
 :math:`\sum_j S_{jg} P_{jg'}`, in the across- and within-groupset terms, and
 the first-collision source of an uncollided flux includes it. An emitter
-coupling from a later groupset to an earlier one disables the one-pass
-across-groupset stop, as a transfer does. The source does not enter the
+pair against the solve order makes the across-groupset iteration iterate, as
+a transfer does, and the iteration names the pair in its log (see
+:ref:`iterative_ags_iterates`). The source does not enter the
 fission production. When the spectra vanish in the neutron groups, as
 ``PARTICLE_TYPES`` enforces, the families do not change the neutron balance;
 without that section a spectrum entry in a neutron group adds neutrons and
@@ -657,7 +658,9 @@ not describe a decay that follows a change in flux.
 
 CMFD acceleration includes the emitter families, forward and adjoint: the
 coarse operator carries the equivalent transfer
-:math:`\sum_j S_{jg} P_{jg'}` while ``use_emitters`` is ``True``.
+:math:`\sum_j S_{jg} P_{jg'}` while ``use_emitters`` is ``True``. The
+homogenized removal and transfer coefficients include the equivalent transfer,
+transposed in an adjoint solve, as set at the last assembly.
 
 Loading OpenMC MGXS Files
 =========================
