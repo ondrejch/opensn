@@ -547,7 +547,7 @@ emits particles, such as the delayed photons of fission products or the decay
 photons of an activated structure. Emitter families are decay sources apart from
 the delayed-neutron precursors: they are not fission data, they are
 meant to emit particles other than neutrons (``PARTICLE_TYPES`` is optional;
-when the file has it, a spectrum entry in a neutron group is an error),
+when the file has it, a nonzero spectrum entry in a neutron group is an error),
 and they enter neither the fission production nor the production
 matrix. A native file describes them with the header ``NUM_EMITTERS`` and three
 sections:
