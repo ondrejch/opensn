@@ -15,12 +15,18 @@ S_jg P_jg' in place of the families (T). After each converged solve the homogeni
 are read on every coarse cell the rank owns.
 
 The flux weights make the coefficients of an aggregated coarse group follow the iteration error of
-the flux. With the solver settings of keigenvalue_transport_1d_4g_emitters_cmfd.py (k_tol 1e-12,
-the default fission_source_tol 1e-6), E and T differed by up to 3e-11 of the largest coefficient on
-two ranks and 4e-8 on four, so the solves here also set fission_source_tol 1e-12, which leaves
-1e-12 or less. A_GA2_NF is left out of the comparison: its adjoint photon groups have no source,
-so the weights of their coarse group are set by what is left of the initial guess, not by the
-solution. Its snapshot is still checked below.
+the flux. The solves here set k_tol 1e-12 and fission_source_tol 1e-12, with which E and T differed
+by at most 1.1e-12 of the largest coefficient (on two ranks with deterministic sweeps) in
+development runs on one, two and four ranks. The margin to the bound below belongs to that
+setting, not to the operator: with the default fission_source_tol 1e-6 (the setting of
+keigenvalue_transport_1d_4g_emitters_cmfd.py) E and T differed by up to 8.2e-11 on two and four
+ranks, and with 1e-13 by up to 2e-9 on four ranks (F_GA4_NF), which fails the bound.
+
+A_GA2_NF is left out of the comparison. Its adjoint photon groups have no source, so the weights of
+the photon coarse group are set by what is left of the initial guess, not by the solution. Its
+neutron coarse group is not compared either: the solves take 197 iterations (22 for A_ID_NF), and
+on one rank E stopped one iteration after T, which left 2e-9 between their neutron-group
+coefficients. Its snapshot is still checked below.
 
 An emitter family acts as a transfer from g' to g, so E's coarse operator holds the same terms as
 T's: the removal of a coarse group (total minus the transfers within it), the coarse transfer matrix
