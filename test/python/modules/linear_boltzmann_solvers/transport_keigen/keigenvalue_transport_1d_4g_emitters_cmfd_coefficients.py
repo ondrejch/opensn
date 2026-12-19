@@ -11,29 +11,32 @@ The problem and the cases are those of keigenvalue_transport_1d_4g_emitters_cmfd
 cm (vacuum at z = 100), four groups (0, 1 neutron; 2, 3 photon), and one or two emitter families per
 material with the spectra std, nfed, two or twonf. Each case is solved by PowerIterationKEigenSolver
 with CMFDAcceleration from the emitter files (E) and from files with the equivalent transfers
-S_jg P_jg' in place of the families (T). After each converged solve the homogenized coefficients
-are read on every coarse cell the rank owns.
+S_jg P_jg' in place of the families (T). The homogenized coefficients are read after the solves on
+every coarse cell the rank owns.
 
 The flux weights make the coefficients of an aggregated coarse group follow the iteration error of
-the flux. The solves here set k_tol 1e-12 and fission_source_tol 1e-12, with which E and T differed
-by at most 1.1e-12 of the largest coefficient (on two ranks with deterministic sweeps) in
-development runs on one, two and four ranks. The margin to the bound below belongs to that
-setting, not to the operator: with the default fission_source_tol 1e-6 (the setting of
-keigenvalue_transport_1d_4g_emitters_cmfd.py) E and T differed by up to 8.2e-11 on two and four
-ranks, and with 1e-13 by up to 2e-9 on four ranks (F_GA4_NF), which fails the bound.
+the flux, so E and T are compared after the same number of CMFD updates. Each solve first runs to
+its own convergence (k_tol 1e-12, fission_source_tol 1e-12). The last iteration of a converged
+solve is the check without CMFD, which assembles nothing, so a solve that converged in n iterations
+holds the coefficients of n - 1 updates. Let m be the smaller n - 1 of E and T. A solve with more
+updates is run again with max_iters = m. It stops there without converging, after m updates, also
+when its accelerated iteration passes the tolerances in iteration m. Stopping both at the smaller
+iteration count would not do: the solve that converged there made one update less than the other.
+The rule is the same for every case.
 
-A_GA2_NF is left out of the comparison. Its adjoint photon groups have no source, so the weights of
-the photon coarse group are set by what is left of the initial guess, not by the solution. Its
-neutron coarse group is not compared either: the solves take 197 iterations (22 for A_ID_NF), and
-on one rank E stopped one iteration after T, which left 2e-9 between their neutron-group
-coefficients. Its snapshot is still checked below.
+In twelve runs (one, two and four ranks, with and without deterministic sweeps) E and T then
+differed by at most 7.5e-15 of the largest coefficient, and by at most 4.6e-12 in A_GA2_NF. Its
+adjoint photon groups have no source, so the weights of the photon coarse group are set by what is
+left of the initial guess, which agrees to fewer digits. One update apart, the coefficients of
+F_GA4_NF differ by 5.9e-9. The adjoint solves take 285 to 375 iterations, because CMFD skips its
+correction when a coarse group has no source.
 
 An emitter family acts as a transfer from g' to g, so E's coarse operator holds the same terms as
 T's: the removal of a coarse group (total minus the transfers within it), the coarse transfer matrix
-and the coarse production agree within roundoff, since both solves converge to the same flux and
-therefore the same flux weights. With one fine group per coarse group (group aggregation size 1) and
-one coarse cell per fine cell, the weights are exactly 1, and the coefficients are the cross
-sections of the cell's material:
+and the coarse production agree within roundoff, since both solves go through the same iterates
+and therefore have the same flux weights. With one fine group per coarse group (group aggregation
+size 1) and one coarse cell per fine cell, the weights are exactly 1, and the coefficients are the
+cross sections of the cell's material:
   removal[g]           = sigma_t[g] - s(g -> g) - sum_j S_jg P_jg,
   scattering[g, g']    = s(g' -> g) + sum_j S_jg P_jg'               (forward),
   scattering[g, g']    = s(g -> g') + sum_j S_jg' P_jg               (adjoint, the transpose).
@@ -42,9 +45,14 @@ The coefficients belong to the last assembly. They do not change when the proble
 are replaced (SetXSMap with the files without emitter sections) or when its mode is switched
 (SetAdjoint), with no solve in between.
 
-Checks for each case C (every case of keigenvalue_transport_1d_4g_emitters_cmfd.py but A_GA2_NF):
-  CGET_<C>_E_CONVERGED, CGET_<C>_T_CONVERGED: 1 when the solve converged. CGET_<C>_E_ITS and
-    _T_ITS are the iteration counts (readings).
+Checks for each case C:
+  CGET_<C>_E_CONVERGED, CGET_<C>_T_CONVERGED: 1 when the first solve converged. CGET_<C>_E_ITS and
+    _T_ITS are its iteration counts (readings).
+  CGET_<C>_EQUAL_UPDATES: 1 when the compared coefficients of E and T belong to the same number of
+    CMFD updates: both first solves converged, and one run again stopped at the limit m.
+  CGET_<C>_STOP_REL_DIFF: the largest difference, over the largest coefficient, between a solve run
+    again and its converged first solve (0 when none was); at most 1e-6, so that the compared
+    coefficients are those of the solution.
   CGET_<C>_<X>_REL_DIFF, X = REMOVAL, SCATTERING, PRODUCTION, DIFFUSION: the largest difference of
     E and T over every coefficient of every coarse cell and rank, over the largest |T|; at most
     1e-10.
@@ -147,7 +155,6 @@ CASES = {
     "F_ID_TWONF": ("twonf", False, "identity", 1, [(0, 3)]),
     "A_ID_TWONF": ("twonf", True, "identity", 1, [(0, 3)]),
 }
-GET_CASES = [case for case in CASES if case != "A_GA2_NF"]
 SNAP_CASES = ["F_GA2_NF", "A_GA2_NF"]
 FISSION_SOURCE_TOL = 1.0e-12
 GETTERS = ["REMOVAL", "SCATTERING", "PRODUCTION", "DIFFUSION"]
@@ -238,7 +245,7 @@ def xs_map(xs):
     return [{"block_ids": [0], "xs": xs["fuel"]}, {"block_ids": [1], "xs": xs["reflector"]}]
 
 
-def solve(case, photons):
+def solve(case, photons, max_iters=MAX_ITERS):
     spectra, adjoint, coarse_mesh, group_aggregation_size, groups = CASES[case]
     nodes = [float(i) for i in range(101)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
@@ -273,13 +280,39 @@ def solve(case, photons):
     cmfd = CMFDAcceleration(problem=problem, coarse_mesh=coarse_mesh,
                             coarse_groups=NUM_GROUPS // group_aggregation_size)
     solver = PowerIterationKEigenSolver(problem=problem, acceleration=cmfd, k_tol=1.0e-12,
-                                        max_iters=MAX_ITERS, reset_phi0=True,
+                                        max_iters=max_iters, reset_phi0=True,
                                         fission_source_tol=FISSION_SOURCE_TOL,
                                         ags_convergence_check="l2", ags_tolerance=1.0e-12,
                                         max_ags_iterations=100)
     solver.Initialize()
     solver.Execute()
     return problem, cmfd, bool(solver.IsConverged()), solver.GetNumPowerIterations()
+
+
+def solve_pair(case):
+    """Solve a case from the emitter files (E) and the equivalent transfers (T), each to its own
+    convergence, and bring both to the same number of accelerated updates (see above). Returns the
+    converged flag and the iteration count of each converged solve, the coefficients to compare, 1
+    when both belong to the same number of updates, the largest difference that stopping early made
+    to the coefficients of a solve, and the number of coarse cells."""
+    photons = {"E": "emitters", "T": "transfers"}
+    converged, its, tables = {}, {}, {}
+    for x, form in photons.items():
+        _, cmfd, converged[x], its[x] = solve(case, form)
+        tables[x] = coefficients(cmfd)
+    # The last iteration of a converged solve is the check without CMFD, which assembles nothing.
+    updates = min(its.values()) - 1
+    equal = updates > 0 and all(converged.values())
+    stop_diff = 0.0
+    for x, form in photons.items():
+        if its[x] - 1 == updates:
+            continue
+        _, cmfd, stopped_converged, stopped_its = solve(case, form, max_iters=max(updates, 1))
+        equal = equal and stopped_its == updates and not stopped_converged
+        table = coefficients(cmfd)
+        stop_diff = max([stop_diff] + [rel_diff(table, tables[x], g) for g in GETTERS])
+        tables[x] = table
+    return converged, its, tables, int(equal), stop_diff, cmfd.GetNumCoarseCells()
 
 
 def coefficients(cmfd):
@@ -374,18 +407,16 @@ def snapshot_equal(before, after):
 
 if __name__ == "__main__":
     out = []
-    for case in GET_CASES:
+    for case in CASES:
         spectra, adjoint, coarse_mesh, group_aggregation_size, _ = CASES[case]
-        _, cmfd_e, converged_e, its_e = solve(case, "emitters")
-        table_e = coefficients(cmfd_e)
-        num_cells = cmfd_e.GetNumCoarseCells()
-        _, cmfd_t, converged_t, its_t = solve(case, "transfers")
-        table_t = coefficients(cmfd_t)
+        converged, its, tables, equal, stop_diff, num_cells = solve_pair(case)
+        table_e, table_t = tables["E"], tables["T"]
         tag = f"CGET_{case}"
-        out.append(f"{tag}_E_CONVERGED={int(converged_e)}")
-        out.append(f"{tag}_T_CONVERGED={int(converged_t)}")
-        out.append(f"{tag}_E_ITS={its_e}")
-        out.append(f"{tag}_T_ITS={its_t}")
+        for x in ("E", "T"):
+            out.append(f"{tag}_{x}_CONVERGED={int(converged[x])}")
+            out.append(f"{tag}_{x}_ITS={its[x]}")
+        out.append(f"{tag}_EQUAL_UPDATES={equal}")
+        out.append(f"{tag}_STOP_REL_DIFF={stop_diff:.6e}")
         for getter in GETTERS:
             out.append(f"{tag}_{getter}_REL_DIFF={rel_diff(table_e, table_t, getter):.6e}")
         owned = MPIAllReduce(len(table_e), "sum")
