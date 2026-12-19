@@ -903,7 +903,9 @@ lost. The rates are integrals over the whole domain and all groups:
 
 * ``production_rate``: fixed, fission, and precursor sources (scaled by
   :math:`1/k_\text{eff}` in a k-eigenvalue solve),
-* ``absorption_rate``: :math:`\sum_g\int\sigma_{a,g}\phi_{0,g}\,dV`,
+* ``absorption_rate``: :math:`\sum_g\int\sigma_{a,g}\phi_{0,g}\,dV`, less the
+  particles that emitter families emit into the simulated groups (see
+  :doc:`materials_xs`),
 * ``inflow_rate`` and ``outflow_rate``: the particles entering and leaving
   through the boundaries, and
 * ``balance``: ``production_rate + inflow_rate - absorption_rate -
@@ -935,15 +937,20 @@ For each species :math:`s` the table holds
 * ``absorption_rate``, ``production_rate``, ``inflow_rate``, and
   ``outflow_rate``: the same rates, restricted to the groups of :math:`s`
   (the absorption uses the absorption cross section of the species' own
-  groups),
+  groups, less the particles that emitter families made in these groups emit
+  into them),
 * ``cross_species_transfer_rate``:
 
   .. math::
 
      X_s = \sum_{\text{cells}}\;\sum_{g\in s}\;\sum_{h\notin s}
-     S_{0}[g\leftarrow h]\,\phi_{0,h}\,V,
+     \Big(S_{0}[g\leftarrow h] + \sum_j S_{jg}P_{jh}\Big)\,\phi_{0,h}\,V,
 
-  the P0 transfers from groups of other species into the groups of :math:`s`.
+  the P0 transfers from groups of other species into the groups of :math:`s`,
+  and the particles emitted into them by the emitter families :math:`j` that
+  the other species make, with spectrum :math:`S_{jg}` and production
+  :math:`P_{jh}`. An emitter family acts like a P0 transfer, and the P0
+  transfers include it in the rest of this section.
   It is a gain of :math:`s`; the loss is already in the absorption of the
   sending species. This P0 part is not scaled by :math:`1/k_\text{eff}`, and
 * ``annihilation_photon_rate``: present when the problem has a CSDA
@@ -995,6 +1002,9 @@ omitted groups. All its transfers into omitted groups are then assigned to the
 sending group's species as inactive transfer, and none of them is netted out of
 the total's absorption.
 
+The particles that an emitter family emits into an omitted group are in no
+entry: no absorption is net of them, so there is no loss to report.
+
 Adjoint mode
 ~~~~~~~~~~~~
 
@@ -1002,8 +1012,10 @@ In an adjoint solve the transfer matrices are transposed. A transfer from the
 neutron to the photon group in the forward problem becomes a gain of the
 *neutron* table, ``cross_species_transfer_rate`` is evaluated with the
 transposed matrices, and the absorption of a species subtracts the transposed
-entries between its own groups only. The totals are the same as for the
-all-species adjoint table of the same data.
+entries between its own groups only. Emitter families are transposed in the same
+way: a family that neutrons make and that emits photons is a gain of the
+*neutron* table. The totals are the same as for the all-species adjoint table of
+the same data.
 
 Python dictionary and log
 ~~~~~~~~~~~~~~~~~~~~~~~~~

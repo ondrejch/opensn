@@ -406,9 +406,11 @@ and reports ``csda_particle_balance`` instead.
   ``csda_energy_outflow_rate``, and ``csda_energy_continuous_loss_rate``: the
   entries of the total restricted to the species' groups.
 * ``csda_energy_collision_loss_rate``: the collision energy loss with the
-  transfers into the species' own groups only.
+  transfers into the species' own groups only, less the energy that emitter
+  families made in these groups emit into them.
 * ``csda_energy_cross_species_transfer_rate``: the P0 transfers from groups of
-  other species into the groups of the species, each weighted by the midpoint
+  other species into the groups of the species, with the emitter families
+  counted as P0 transfers (see :doc:`solvers`), each weighted by the midpoint
   energy :math:`E_h` of the receiving group :math:`h`, plus the energy of the
   annihilation photons on a species that receives them (next entries but one).
   The P0 part is
@@ -416,7 +418,7 @@ and reports ``csda_particle_balance`` instead.
   .. math::
 
      X^{E}_s = \sum_{\text{cells}}\;\sum_{h\in s}\;\sum_{g\notin s}
-     E_h\,S_{0}[h\leftarrow g]\,\phi_{0,g}\,V.
+     E_h\,\Big(S_{0}[h\leftarrow g] + \sum_j S_{jh}P_{jg}\Big)\,\phi_{0,g}\,V.
 
   The collision-loss coefficients count a transfer into a group of another
   species as energy lost at the receiving group's midpoint energy. In the
@@ -481,7 +483,9 @@ To get the total deposited energy or charge, integrate the
 ``csda_energy_deposition`` uses the same definitions as the energy balance, so
 for a converged solve its integral equals
 ``csda_energy_production_rate + csda_energy_inflow_rate -
-csda_energy_outflow_rate``.
+csda_energy_outflow_rate``. Emitter families are an exception: the balance nets
+the energy they emit out of its losses, and the field function does not, so the
+integral is larger by the emitted energy.
 
 Within-Group DSA
 ================

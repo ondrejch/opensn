@@ -2775,7 +2775,8 @@ WrapSteadyState(py::module& slv)
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
           ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups, or,
           in a problem whose groups have particle types, from the groups of the same
-          species. In a problem whose groups have particle types, the absorption net
+          species. Particles that emitter families emit into transported groups are
+          netted out. In a problem whose groups have particle types, the absorption net
           of the cross-species transfers: the sum of the species absorption rates
           minus the sum of their ``cross_species_transfer_rate`` less their
           ``annihilation_photon_rate``, and minus the part of ``inactive_transfer_rate``
@@ -2820,8 +2821,9 @@ WrapSteadyState(py::module& slv)
           ``absorption_rate`` (with the absorption cross section of the species' own
           groups), ``production_rate``,
           ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
-          transfers from groups of other species into the species' groups, a gain of the
-          species; in adjoint mode with the transposed transfer matrices), and
+          transfers from groups of other species into the species' groups, with those of
+          emitter families, a gain of the species; in adjoint mode with the transposed
+          transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
           absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
           with omitted groups, the P0 scattering from the species' groups to omitted groups
@@ -2873,7 +2875,8 @@ WrapSteadyState(py::module& slv)
           boundary outflow rates, each weighted by group-midpoint energy. For a
           converged solve, ``csda_energy_production_rate +
           csda_energy_inflow_rate - csda_energy_outflow_rate`` equals the
-          integral of the ``csda_energy_deposition`` field function.
+          integral of the ``csda_energy_deposition`` field function less the energy
+          that emitter families emit.
         - ``csda_energy_balance``:
           Present only when CSDA is enabled. Signed relative energy residual:
           energy production plus boundary inflow, minus boundary outflow,
@@ -3414,7 +3417,8 @@ WrapNLKEigen(py::module& slv)
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
           ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups, or,
           in a problem whose groups have particle types, from the groups of the same
-          species. In a problem whose groups have particle types, the absorption net
+          species. Particles that emitter families emit into transported groups are
+          netted out. In a problem whose groups have particle types, the absorption net
           of the cross-species transfers: the sum of the species absorption rates
           minus the sum of their ``cross_species_transfer_rate``, and minus the part of
           ``inactive_transfer_rate`` that goes to omitted groups of other species (see
@@ -3456,8 +3460,9 @@ WrapNLKEigen(py::module& slv)
           ``absorption_rate`` (with the absorption cross section of the species' own
           groups), ``production_rate``,
           ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
-          transfers from groups of other species into the species' groups, a gain of the
-          species; in adjoint mode with the transposed transfer matrices), and
+          transfers from groups of other species into the species' groups, with those of
+          emitter families, a gain of the species; in adjoint mode with the transposed
+          transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
           absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
           with omitted groups, the P0 scattering from the species' groups to omitted groups
@@ -3711,7 +3716,8 @@ WrapPIteration(py::module& slv)
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
           ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups, or,
           in a problem whose groups have particle types, from the groups of the same
-          species. In a problem whose groups have particle types, the absorption net
+          species. Particles that emitter families emit into transported groups are
+          netted out. In a problem whose groups have particle types, the absorption net
           of the cross-species transfers: the sum of the species absorption rates
           minus the sum of their ``cross_species_transfer_rate``, and minus the part of
           ``inactive_transfer_rate`` that goes to omitted groups of other species (see
@@ -3753,8 +3759,9 @@ WrapPIteration(py::module& slv)
           ``absorption_rate`` (with the absorption cross section of the species' own
           groups), ``production_rate``,
           ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
-          transfers from groups of other species into the species' groups, a gain of the
-          species; in adjoint mode with the transposed transfer matrices), and
+          transfers from groups of other species into the species' groups, with those of
+          emitter families, a gain of the species; in adjoint mode with the transposed
+          transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
           absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
           with omitted groups, the P0 scattering from the species' groups to omitted groups

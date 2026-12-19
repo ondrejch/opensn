@@ -722,6 +722,17 @@ In an adjoint solve the source is transposed: the rate of family :math:`j` is
 :math:`\sum_j P_{jg}` times that rate. The decay constant cancels there too.
 See :doc:`adjoint_response` for the adjoint mode.
 
+**Balance table.** The balance table (see :doc:`solvers`) counts a family like
+the transfer :math:`\sum_j S_{jg} P_{jg'}`, transposed in an adjoint solve. In a
+problem whose groups have particle types, the particles that a species receives
+from families made in the groups of other species are in its
+``cross_species_transfer_rate``. Particles emitted into the species that made
+the family, and every emitted particle in a problem without particle types, are
+netted out of ``absorption_rate``, as a transfer within a species is when the
+absorption is inferred. The solvers do not divide the decay source by
+:math:`k_\text{eff}`, and the table does not either. Particles emitted into
+omitted groups are not counted.
+
 **Combine and Scale.** ``Combine`` keeps the emitter families of every input as
 separate families, in input order, whether or not the input is fissionable. It
 multiplies the production of each family by the density of its input and keeps

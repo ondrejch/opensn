@@ -18,13 +18,15 @@ class DiscreteOrdinatesProblem;
 struct SpeciesBalanceTable
 {
   ParticleType particle_type = ParticleType::UNKNOWN;
-  /// Absorption with the absorption cross section of the species' own groups.
+  /// Absorption with the absorption cross section of the species' own groups, net of the particles
+  /// that emitter families made by the species' groups emit into them.
   double absorption_rate = 0.0;
   double production_rate = 0.0;
   double inflow_rate = 0.0;
   double outflow_rate = 0.0;
-  /// Rate of transfers from groups of other species into the species' groups: the P0 transfers
-  /// and, with CSDA positron annihilation, the annihilation photons (annihilation_photon_rate).
+  /// Rate of transfers from groups of other species into the species' groups: the P0 transfers,
+  /// the decay of emitter families made by the other species, which acts like a P0 transfer, and,
+  /// with CSDA positron annihilation, the annihilation photons (annihilation_photon_rate).
   double cross_species_transfer_rate = 0.0;
   /// Annihilation photons emitted into the species' groups by positrons slowing down through the
   /// cutoffs, the part of cross_species_transfer_rate that the total counts in production_rate.
@@ -51,12 +53,14 @@ struct SpeciesBalanceTable
   /// Group-midpoint-energy-weighted boundary outflow rate.
   std::optional<double> csda_energy_outflow_rate;
   /// Collision energy loss with the transfers into the species' own groups only: transfers into
-  /// groups of other species leave the species with the receiving group's midpoint energy.
+  /// groups of other species leave the species with the receiving group's midpoint energy. Net of
+  /// the energy that emitter families made by the species' groups emit into them.
   std::optional<double> csda_energy_collision_loss_rate;
   /// CSDA continuous energy loss of the species' charged-particle blocks.
   std::optional<double> csda_energy_continuous_loss_rate;
-  /// Transfers from groups of other species into the species' groups, the P0 transfers and the
-  /// annihilation photons, each weighted by the midpoint energy of the receiving group.
+  /// Transfers from groups of other species into the species' groups, the P0 transfers, the decay
+  /// of emitter families, and the annihilation photons, each weighted by the midpoint energy of the
+  /// receiving group.
   std::optional<double> csda_energy_cross_species_transfer_rate;
   /// The annihilation photons of annihilation_photon_rate weighted by the midpoint energy of the
   /// receiving group, the part of csda_energy_cross_species_transfer_rate that the total counts in
@@ -82,6 +86,8 @@ struct SpeciesBalanceTable
 
 struct BalanceTable
 {
+  /// Absorption, net of the particles that emitter families emit into simulated groups. In a
+  /// problem with particle types it is also net of the cross-species transfers (see species).
   double absorption_rate = 0.0;
   double production_rate = 0.0;
   double inflow_rate = 0.0;

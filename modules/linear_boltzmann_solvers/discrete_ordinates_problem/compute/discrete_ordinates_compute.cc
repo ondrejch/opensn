@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/csda_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/logging/log.h"
 #include "framework/math/spatial_weight_function.h"
 #include "framework/runtime.h"
@@ -607,6 +608,57 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
             local_species[group_species[row]].transfer += vals[t] * phi_0h * IntV_shapeI(i);
           }
         }
+    }
+
+    // The decay of emitter families, which the solve applies with the scattering sources as the P0
+    // transfer sum_j S_jg P_jg' from group g' to group g (transposed in adjoint mode), is counted
+    // as that transfer is: a gain from another species is in the receiving species' transfers, and
+    // a gain within a species, or in a problem without particle types, is netted out of the
+    // absorption, whose cross section does not know the families. Like the transfers, the gain does
+    // not take the scaling factor. Particles emitted into omitted groups are not counted.
+    if (UseEmitters(do_problem) and xs.GetNumEmitters() > 0)
+    {
+      std::vector<double> phi_integral(num_groups, 0.0);
+      for (size_t i = 0; i < num_nodes; ++i)
+        for (unsigned int g = 0; g < num_groups; ++g)
+          phi_integral[g] += phi_new_local[transport_view.MapDOF(i, 0, g)] * IntV_shapeI(i);
+
+      // The rate of each family made by the groups of each species (of all groups when untyped)
+      std::vector<double> family_rates(std::max<size_t>(species_types.size(), 1));
+      for (const auto& emitter : xs.GetEmitters())
+      {
+        const auto& from = adjoint ? emitter.spectrum : emitter.production;
+        const auto& to = adjoint ? emitter.production : emitter.spectrum;
+        std::fill(family_rates.begin(), family_rates.end(), 0.0);
+        for (unsigned int g = 0; g < num_groups; ++g)
+          family_rates[typed ? group_species[g] : 0] += from[g] * phi_integral[g];
+        for (unsigned int g = 0; g < num_groups; ++g)
+          for (size_t s = 0; s < family_rates.size(); ++s)
+          {
+            const double emitted = to[g] * family_rates[s];
+            const bool same_species = not typed or group_species[g] == s;
+            if (same_species)
+            {
+              local_absorption -= emitted;
+              if (typed)
+                local_species[s].absorption -= emitted;
+            }
+            else
+              local_species[group_species[g]].transfer += emitted;
+
+            // The same for the energy, each particle taking the midpoint energy of its group. The
+            // total collision loss is net of every emission, as it is of every transfer.
+            if (compute_csda_energy_balance)
+            {
+              const double energy_emitted = energy.centers[g] * emitted;
+              local_csda_energy_collision_loss -= energy_emitted;
+              if (typed and same_species)
+                local_species[s].csda_energy_collision_loss -= energy_emitted;
+              else if (typed)
+                local_species[group_species[g]].csda_energy_transfer += energy_emitted;
+            }
+          }
+      }
     }
 
     // Annihilation photons of positrons slowing down through the cutoff, as emitted in the solve.
