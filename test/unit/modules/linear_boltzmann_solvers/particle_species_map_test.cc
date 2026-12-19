@@ -916,6 +916,170 @@ TEST(ParticleSpeciesMapTest, ProblemRefusesUntypedFissionOutsideNeutronGroups)
   }
 }
 
+namespace
+{
+
+/// Emitter families in a native file of untyped materials: the (group, value) entries of the
+/// spectrum of each family. Every family has the decay constant 0.5 and is made in group 0.
+std::string
+EmitterText(const std::vector<std::vector<std::pair<unsigned int, double>>>& spectra)
+{
+  std::ostringstream text;
+  text.precision(17);
+  text << "NUM_EMITTERS " << spectra.size() << "\nEMITTER_DECAY_CONSTANTS_BEGIN\n";
+  for (size_t j = 0; j < spectra.size(); ++j)
+    text << j << " 0.5\n";
+  text << "EMITTER_DECAY_CONSTANTS_END\nEMITTER_PRODUCTION_BEGIN\n";
+  for (size_t j = 0; j < spectra.size(); ++j)
+    text << "J_G_VAL " << j << " 0 0.0625\n";
+  text << "EMITTER_PRODUCTION_END\nEMITTER_SPECTRA_BEGIN\n";
+  for (size_t j = 0; j < spectra.size(); ++j)
+    for (const auto& [group, value] : spectra[j])
+      text << "J_G_VAL " << j << " " << group << " " << value << "\n";
+  text << "EMITTER_SPECTRA_END\n";
+  return text.str();
+}
+
+/// The message of the refusal of the emitter spectrum of `family` in neutron group `group` of the
+/// untyped material on block `block`.
+std::string
+EmitterRefusal(const unsigned int block, const unsigned int family, const unsigned int group)
+{
+  return "Material on block " + std::to_string(block) +
+         " has no particle types and takes the species of the problem: emitter spectrum of "
+         "family " +
+         std::to_string(family) + " is nonzero in group " + std::to_string(group) +
+         ", a neutron group. Emitter spectra must vanish in the neutron groups.";
+}
+
+} // namespace
+
+TEST(ParticleSpeciesMapTest, RefusesUntypedEmitterSpectraInNeutronGroups)
+{
+  const auto np = NP();
+  const std::vector<ParticleType> map = {N, P};
+  const std::vector<ParticleType> neutrons = {N, N};
+
+  // The spectrum in a neutron group, with no transfer matrices and with same-species transfers
+  // only; the whole message names the family, the group and the block. The material is not
+  // fissionable. Also refused: a value of 1e-8, a spectrum in group 0 of {N, P}, and any other
+  // species of the problem's map than neutron in the other group.
+  for (const auto& transfers :
+       std::vector<std::vector<Transfer>>{{}, {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}}})
+  {
+    const auto in_group_one = Load(kSigmaT2, transfers, {}, EmitterText({{{1, 0.75}}}));
+    const auto small = Load(kSigmaT2, transfers, {}, EmitterText({{{1, 1.0e-8}}}));
+    const auto in_group_zero = Load(kSigmaT2, transfers, {}, EmitterText({{{0, 0.75}}}));
+    ASSERT_TRUE(
+      OnEveryRank(not in_group_one->IsFissionable() and in_group_one->GetNumEmitters() == 1));
+    EXPECT_EQ(InvalidArgument(
+                [&] { LBSProblem::CheckUntypedMaterials({{0, np}, {3, in_group_one}}, neutrons); }),
+              EmitterRefusal(3, 0, 1));
+    EXPECT_EQ(
+      InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, small}, {5, np}}, neutrons); }),
+      EmitterRefusal(3, 0, 1));
+    EXPECT_EQ(InvalidArgument(
+                [&] { LBSProblem::CheckUntypedMaterials({{0, np}, {3, in_group_zero}}, map); }),
+              EmitterRefusal(3, 0, 0));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, np}, {3, in_group_one}}, map));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, np}, {3, small}}, {N, E}));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, in_group_one}, {3, small}}, {U, U}));
+  }
+
+  // The second family and the last group: the first family emits into a photon group only.
+  {
+    const auto untyped =
+      Load({1.0, 0.5, 0.25}, {}, {}, EmitterText({{{0, 0.5}}, {{0, 0.25}, {2, 0.125}}}));
+    EXPECT_EQ(
+      InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, untyped}}, {P, P, N}); }),
+      EmitterRefusal(3, 1, 2));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{3, untyped}}, {P, P, P}));
+    EXPECT_EQ(
+      InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, untyped}}, {N, P, P}); }),
+      EmitterRefusal(3, 0, 0));
+  }
+
+  // The first block in the order of the map is named; a material with no emitters is accepted.
+  {
+    const auto bad = Load(kSigmaT2, {}, {}, EmitterText({{{1, 0.75}}}));
+    const auto plain = Untyped({});
+    EXPECT_EQ(InvalidArgument(
+                [&]
+                { LBSProblem::CheckUntypedMaterials({{1, plain}, {2, bad}, {4, bad}}, neutrons); }),
+              EmitterRefusal(2, 0, 1));
+  }
+
+  // Fission data are named first, then the emitter spectra, then a transfer across species.
+  {
+    const auto both = Load(kSigmaT2, {}, {}, kFissionBothGroups + EmitterText({{{0, 0.75}}}));
+    const auto message =
+      InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, both}}, map); });
+    EXPECT_TRUE(message.find("sigma_f is nonzero in group 1") != std::string::npos) << message;
+    const auto crossing =
+      Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}}, {}, EmitterText({{{0, 0.75}}}));
+    EXPECT_EQ(InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, crossing}}, map); }),
+              EmitterRefusal(3, 0, 0));
+  }
+
+  // Accepted: spectra in the photon group; in a group of unknown species or beyond the map;
+  // a typed material (refused at its own reading) and an untyped problem.
+  {
+    const auto photons = Load(kSigmaT2, {}, {}, EmitterText({{{1, 0.75}}, {{1, 0.5}}}));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, np}, {3, photons}}, map));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{3, photons}}, {N, U}));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{3, photons}}, {N}));
+    const auto fissile_photons =
+      Load(kSigmaT2, {}, {}, kFissionGroupZero + EmitterText({{{1, 0.75}}}));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, np}, {3, fissile_photons}}, map));
+  }
+}
+
+TEST(ParticleSpeciesMapTest, ProblemRefusesUntypedEmitterSpectraInNeutronGroups)
+{
+  const auto np = NP();
+  const auto emitting = Load(kSigmaT2, {}, {}, EmitterText({{{0, 0.75}}}));
+  const auto photons = Load(kSigmaT2, {}, {}, EmitterText({{{1, 0.75}}}));
+
+  // Refused at construction, on either block, with or without the emitters in use.
+  for (const bool use_emitters : {true, false})
+  {
+    SCOPED_TRACE(use_emitters);
+    const auto params = [&](const auto& left, const auto& right)
+    {
+      auto block = ProblemParams(left, right);
+      ParameterBlock options("options");
+      options.AddParameter("use_emitters", use_emitters);
+      block.AddParameter(options);
+      return block;
+    };
+    EXPECT_NE(InvalidArgument([&] { DiscreteOrdinatesProblem::Create(params(np, emitting)); })
+                .find(EmitterRefusal(1, 0, 0)),
+              std::string::npos);
+    EXPECT_NE(InvalidArgument([&] { DiscreteOrdinatesProblem::Create(params(emitting, np)); })
+                .find(EmitterRefusal(0, 0, 0)),
+              std::string::npos);
+    const auto problem = DiscreteOrdinatesProblem::Create(params(np, photons));
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+    EXPECT_EQ(problem->GetOptions().use_emitters, use_emitters);
+  }
+
+  // An untyped problem takes the same material.
+  {
+    const auto problem = MakeProblem(emitting, emitting);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{U, U}));
+  }
+
+  // A new map is checked the same way, and a refused map changes nothing.
+  {
+    const auto problem = MakeProblem(np, photons);
+    const auto old_map = problem->GetBlockID2XSMap();
+    const auto message =
+      InvalidArgument([&] { problem->SetBlockID2XSMap({{0, np}, {1, emitting}}); });
+    EXPECT_NE(message.find(EmitterRefusal(1, 0, 0)), std::string::npos) << message;
+    EXPECT_EQ(problem->GetBlockID2XSMap(), old_map);
+  }
+}
+
 /// The materials are rank-local objects, so a reload can change the species of a material on one
 /// rank only. The check is collective: every rank refuses, with the error of the reloading rank,
 /// which names the group and its old and new species, and the balance table is refused on every

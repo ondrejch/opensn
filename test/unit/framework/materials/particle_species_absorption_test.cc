@@ -1229,3 +1229,245 @@ TEST(ParticleSpeciesAbsorptionTest, CombineKeepsUntypedFissionInNeutronGroups)
     EXPECT_NO_THROW(MultiGroupXS::Combine({{both, 0.5}, {both, 0.5}}));
   }
 }
+
+namespace
+{
+
+/// Emitter spectra by family: the (group, value) entries of each family, as in a native file.
+using EmitterSpectra = std::vector<std::vector<std::pair<unsigned int, double>>>;
+
+/// The emitter sections of a native file with one family for each entry of `spectra`. Every family
+/// has the decay constant 0.5 and is made in group 0 (0.0625), so that only its spectrum varies.
+std::string
+EmitterSections(const EmitterSpectra& spectra)
+{
+  std::ostringstream text;
+  text.precision(17);
+  text << "NUM_EMITTERS " << spectra.size() << "\nEMITTER_DECAY_CONSTANTS_BEGIN\n";
+  for (size_t j = 0; j < spectra.size(); ++j)
+    text << j << " 0.5\n";
+  text << "EMITTER_DECAY_CONSTANTS_END\nEMITTER_PRODUCTION_BEGIN\n";
+  for (size_t j = 0; j < spectra.size(); ++j)
+    text << "J_G_VAL " << j << " 0 0.0625\n";
+  text << "EMITTER_PRODUCTION_END\nEMITTER_SPECTRA_BEGIN\n";
+  for (size_t j = 0; j < spectra.size(); ++j)
+    for (const auto& [group, value] : spectra[j])
+      text << "J_G_VAL " << j << " " << group << " " << value << "\n";
+  text << "EMITTER_SPECTRA_END\n";
+  return text.str();
+}
+
+/// The text a refused emitter spectrum is named by, as in the message of the check.
+std::string
+EmitterRefusal(const unsigned int family, const unsigned int group)
+{
+  return "emitter spectrum of family " + std::to_string(family) + " is nonzero in group " +
+         std::to_string(group) +
+         ", a neutron group. Emitter spectra must vanish in the neutron "
+         "groups.";
+}
+
+const std::vector<std::string> kNN = {"neutron", "neutron"};
+const std::vector<std::string> kPPN = {"photon", "photon", "neutron"};
+
+} // namespace
+
+TEST(ParticleSpeciesAbsorptionTest, EmitterCheckSkipsUnknownAndUnlistedGroups)
+{
+  const std::vector<double> group_one = {0.0, 1.5};
+  const std::vector<double> group_zero = {0.5, 0.0};
+  const std::vector<double> both = {0.5, 1.5};
+  const std::vector<double> zeros = {0.0, 0.0};
+  using Data = std::vector<std::pair<std::string, const std::vector<double>*>>;
+
+  // Refused in a neutron group, the first nonzero value by group, with the whole message.
+  EXPECT_EQ(MessageOf<std::invalid_argument>(
+              [&]
+              { MultiGroupXS::CheckEmitterParticleTypes({N, N}, Data{{"spectrum A", &both}}); }),
+            "spectrum A is nonzero in group 0, a neutron group. Emitter spectra must vanish in the "
+            "neutron groups.");
+  EXPECT_EQ(MessageOf<std::invalid_argument>(
+              [&]
+              { MultiGroupXS::CheckEmitterParticleTypes({P, N}, Data{{"spectrum B", &both}}); }),
+            "spectrum B is nonzero in group 1, a neutron group. Emitter spectra must vanish in the "
+            "neutron groups.");
+  EXPECT_TRUE(Names(
+    MessageOf<std::invalid_argument>(
+      [&] { MultiGroupXS::CheckEmitterParticleTypes({N, P}, Data{{"spectrum C", &group_zero}}); }),
+    {"spectrum C", "group 0", "neutron"}));
+
+  // The first entry of data that holds one is named, and a family after a clean one is checked.
+  EXPECT_TRUE(Names(MessageOf<std::invalid_argument>(
+                      [&]
+                      {
+                        MultiGroupXS::CheckEmitterParticleTypes(
+                          {N, P}, Data{{"spectrum A", &zeros}, {"spectrum B", &group_zero}});
+                      }),
+                    {"spectrum B", "group 0"}));
+  // The data are read in order, each by group: the first entry with a value is named.
+  EXPECT_EQ(MessageOf<std::invalid_argument>(
+              [&]
+              {
+                MultiGroupXS::CheckEmitterParticleTypes(
+                  {N, N}, Data{{"spectrum A", &group_one}, {"spectrum B", &group_zero}});
+              }),
+            "spectrum A is nonzero in group 1, a neutron group. Emitter spectra must vanish in "
+            "the neutron groups.");
+
+  // Every other species takes any spectrum; a group of unknown species is not checked; neither
+  // are groups beyond the map; an empty map or no data checks nothing.
+  for (const auto& types :
+       std::vector<std::vector<ParticleType>>{{P, P}, {E, P}, {P, E}, {U, P}, {P, U}, {U, U}, {}})
+  {
+    SCOPED_TRACE(types.size());
+    EXPECT_NO_THROW(MultiGroupXS::CheckEmitterParticleTypes(types, Data{{"spectrum A", &both}}));
+  }
+  EXPECT_NO_THROW(
+    MultiGroupXS::CheckEmitterParticleTypes({N, U}, Data{{"spectrum A", &group_one}}));
+  EXPECT_NO_THROW(
+    MultiGroupXS::CheckEmitterParticleTypes({U, N}, Data{{"spectrum A", &group_zero}}));
+  EXPECT_NO_THROW(MultiGroupXS::CheckEmitterParticleTypes({N, N}, Data{{"spectrum A", &zeros}}));
+  EXPECT_NO_THROW(MultiGroupXS::CheckEmitterParticleTypes({N, N}, Data{}));
+
+  // A map shorter than the spectrum: the groups beyond it are not read. Its storage beyond its
+  // size holds neutrons (resize keeps the elements), so that a read past the end refuses.
+  {
+    std::vector<ParticleType> shorter(4, N);
+    shorter.resize(1);
+    ASSERT_GE(shorter.capacity(), 4U);
+    const std::vector<double> tail = {0.0, 0.5, 0.25};
+    EXPECT_NO_THROW(MultiGroupXS::CheckEmitterParticleTypes(shorter, Data{{"spectrum A", &tail}}));
+    EXPECT_NO_THROW(MultiGroupXS::CheckEmitterParticleTypes({N}, Data{{"spectrum A", &tail}}));
+    EXPECT_NO_THROW(MultiGroupXS::CheckEmitterParticleTypes({N, U}, Data{{"spectrum A", &tail}}));
+    EXPECT_TRUE(Names(
+      MessageOf<std::invalid_argument>(
+        [&] { MultiGroupXS::CheckEmitterParticleTypes({P, N}, Data{{"spectrum A", &tail}}); }),
+      {"spectrum A", "group 1"}));
+  }
+
+  // A spectrum shorter than the map, with nonzero values beyond its size in its storage.
+  {
+    std::vector<double> shorter = {0.0, 0.5, 0.5};
+    shorter.resize(1);
+    ASSERT_GE(shorter.capacity(), 3U);
+    EXPECT_NO_THROW(
+      MultiGroupXS::CheckEmitterParticleTypes({P, N, N}, Data{{"spectrum A", &shorter}}));
+    shorter[0] = 0.25;
+    EXPECT_TRUE(Names(
+      MessageOf<std::invalid_argument>(
+        [&]
+        { MultiGroupXS::CheckEmitterParticleTypes({N, N, N}, Data{{"spectrum A", &shorter}}); }),
+      {"spectrum A", "group 0"}));
+  }
+
+  // The same through the emitter families of an untyped material, under any particle types: the
+  // spectrum of family 1 is nonzero in group 1 only.
+  const auto emitting = LoadFission({1.0, 0.5}, {}, EmitterSections({{{0, 0.0}}, {{1, 1.0e-8}}}));
+  ASSERT_EQ(emitting->GetNumEmitters(), 2U);
+  EXPECT_EQ(MessageOf<std::invalid_argument>([&] { emitting->CheckEmitterData({N, N}); }),
+            EmitterRefusal(1, 1));
+  EXPECT_EQ(MessageOf<std::invalid_argument>([&] { emitting->CheckEmitterData({P, N}); }),
+            EmitterRefusal(1, 1));
+  EXPECT_NO_THROW(emitting->CheckEmitterData({N, P}));
+  EXPECT_NO_THROW(emitting->CheckEmitterData({N, U}));
+  EXPECT_NO_THROW(emitting->CheckEmitterData({N}));
+  EXPECT_NO_THROW(emitting->CheckEmitterData({U, U}));
+  EXPECT_NO_THROW(emitting->CheckEmitterData({}));
+  EXPECT_NO_THROW(LoadFission({1.0, 0.5}, {})->CheckEmitterData({N, N}));
+}
+
+TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedEmitterSpectraInNeutronGroups)
+{
+  const std::string lead = "Combined cross sections: ";
+  const std::string tail = " An input without particle types takes the species of the others.";
+  using Combination = std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>;
+
+  // An untyped material whose emitter spectrum is nonzero in a neutron group of the combination,
+  // in either order: not fissionable, and with a value of 1e-8.
+  const auto emitting = LoadFission({1.0, 0.5}, {}, EmitterSections({{{1, 0.75}}}));
+  const auto small = LoadFission({1.0, 0.5}, {}, EmitterSections({{{1, 1.0e-8}}}));
+  const auto fissile =
+    LoadFission({1.0, 0.5}, {}, kFissionGroupZero + EmitterSections({{{1, 0.75}}}));
+  ASSERT_FALSE(emitting->IsFissionable());
+  ASSERT_TRUE(fissile->IsFissionable());
+  const auto neutrons = LoadFission({1.0, 0.5}, kNN);
+  for (const auto& untyped : {emitting, small, fissile})
+  {
+    for (const auto& combination : std::vector<Combination>{{{neutrons, 0.5}, {untyped, 0.5}},
+                                                            {{untyped, 0.5}, {neutrons, 0.5}}})
+    {
+      EXPECT_EQ(MessageOf<std::invalid_argument>([&] { MultiGroupXS::Combine(combination); }),
+                lead + EmitterRefusal(0, 1) + tail);
+    }
+  }
+
+  // Not a neutron group of the combination: photon groups take any spectrum, and the data of the
+  // untyped material are kept as a family of the combination, weighted by density in production.
+  {
+    const auto neutron_photon = LoadFission({1.0, 0.5}, kNP);
+    MultiGroupXS combined;
+    ASSERT_NO_THROW(combined = MultiGroupXS::Combine({{neutron_photon, 0.5}, {emitting, 0.5}}));
+    EXPECT_EQ(combined.GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+    ASSERT_EQ(combined.GetNumEmitters(), 1U);
+    EXPECT_EQ(combined.GetEmitters()[0].spectrum, (std::vector<double>{0.0, 0.75}));
+    EXPECT_EQ(combined.GetEmitters()[0].production, (std::vector<double>{0.03125, 0.0}));
+    ASSERT_NO_THROW(combined = MultiGroupXS::Combine({{emitting, 0.5}, {neutron_photon, 0.5}}));
+    EXPECT_EQ(combined.GetEmitters()[0].spectrum, (std::vector<double>{0.0, 0.75}));
+  }
+
+  // The same refusal at density 0: the check reads the spectrum, not the density.
+  EXPECT_EQ(MessageOf<std::invalid_argument>(
+              [&] { MultiGroupXS::Combine({{neutrons, 1.0}, {emitting, 0.0}}); }),
+            lead + EmitterRefusal(0, 1) + tail);
+  EXPECT_EQ(MessageOf<std::invalid_argument>(
+              [&] { MultiGroupXS::Combine({{emitting, 0.0}, {neutrons, 1.0}}); }),
+            lead + EmitterRefusal(0, 1) + tail);
+
+  // The second family and the last group, with the typed input in either place: only family 1
+  // emits into the last (neutron) group of three; family 0 emits into photon group 0.
+  {
+    const auto three =
+      LoadFission({1.0, 0.5, 0.25}, {}, EmitterSections({{{0, 0.5}}, {{0, 0.25}, {2, 0.125}}}));
+    const auto typed = LoadFission({1.0, 0.5, 0.25}, kPPN);
+    for (const auto& combination :
+         std::vector<Combination>{{{typed, 0.5}, {three, 0.5}}, {{three, 0.5}, {typed, 0.5}}})
+    {
+      EXPECT_EQ(MessageOf<std::invalid_argument>([&] { MultiGroupXS::Combine(combination); }),
+                lead + EmitterRefusal(1, 2) + tail);
+    }
+    // The same two families with the spectrum of family 1 in the photon groups only.
+    const auto fine =
+      LoadFission({1.0, 0.5, 0.25}, {}, EmitterSections({{{0, 0.5}}, {{0, 0.25}, {1, 0.125}}}));
+    MultiGroupXS combined;
+    ASSERT_NO_THROW(combined = MultiGroupXS::Combine({{typed, 0.5}, {fine, 0.5}}));
+    EXPECT_EQ(combined.GetNumEmitters(), 2U);
+    EXPECT_EQ(combined.GetEmitters()[1].spectrum, (std::vector<double>{0.25, 0.125, 0.0}));
+  }
+
+  // The fission data are named before the emitter spectra.
+  {
+    const auto both =
+      LoadFission({1.0, 0.5}, {}, kFissionBothGroups + EmitterSections({{{0, 0.75}}}));
+    const auto typed = LoadFission({1.0, 0.5}, kNP);
+    const auto message =
+      MessageOf<std::invalid_argument>([&] { MultiGroupXS::Combine({{typed, 0.5}, {both, 0.5}}); });
+    EXPECT_TRUE(Names(message, {"sigma_f", "group 1"})) << message;
+  }
+
+  // All untyped inputs combine, whatever their spectra, into untyped data that keep every family.
+  {
+    const auto plain = LoadFission({1.0, 0.5}, {});
+    MultiGroupXS combined;
+    ASSERT_NO_THROW(combined =
+                      MultiGroupXS::Combine({{plain, 0.5}, {emitting, 0.5}, {small, 0.25}}));
+    EXPECT_TRUE(combined.GetParticleTypes().empty());
+    ASSERT_EQ(combined.GetNumEmitters(), 2U);
+    EXPECT_EQ(combined.GetEmitters()[0].spectrum, (std::vector<double>{0.0, 0.75}));
+    EXPECT_EQ(combined.GetEmitters()[1].spectrum, (std::vector<double>{0.0, 1.0e-8}));
+    EXPECT_NO_THROW(MultiGroupXS::Combine({{emitting, 0.5}, {emitting, 0.5}}));
+  }
+
+  // Typed inputs with a neutron group and no spectrum there combine as before.
+  EXPECT_NO_THROW(MultiGroupXS::Combine({{neutrons, 0.5}, {LoadFission({1.0, 0.5}, {}), 0.5}}));
+  EXPECT_NO_THROW(MultiGroupXS::Combine({{neutrons, 0.5}, {neutrons, 0.5}}));
+}
