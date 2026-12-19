@@ -41,9 +41,11 @@ max_ags_iterations = 1, judged by IsConverged(); "full" is the default iteration
         phi_0 = 1 + 0.3 phi_1,  phi_1 = 0.5 phi_0,  phi = 20/17, 10/17.
       The transfer blocks ascending order and is named; the family, which runs with the order,
       keeps the reverse order inexact, so the log asks for one groupset.
-  A6  A three-group file solved with two groups: transfer 0->1 0.5, sigma_t 1, SIGMA_A 0.5, 1.0,
-      1.0, one family made in group 2 (0.5) emitting into group 0 (1.0). Group 2 is not simulated,
-      so the family couples nothing: one pass is exact, phi = 1, 0.5.
+  A6  Three-group files in a two-group problem: transfer 0->1 0.5, sigma_t 1, SIGMA_A 0.5, 1.0,
+      1.0. With one family made in group 2 (0.5) emitting into group 0 (1.0), the omitted group
+      would feed a simulated one, so the problem is refused (A6_REFUSED; see also
+      omitted_groups_emitters.py). With the family made in group 1 (0.5) emitting into group 2
+      (1.0) it couples no simulated groups (A6_OUT_ONE): one pass is exact, phi = 1, 0.5.
   A7  A1 with use_emitters = False: phi = 2, 7.5, and one pass is exact (no reason logged).
   A8  Two groups, sigma_t 1, no transfers, SIGMA_A 1.0 and 1.0, two families: the first made in
       group 0 (0.5) emitting into group 1 (1.0), with the order, and the second made in group 1
@@ -56,6 +58,7 @@ Checks for each run R:
   AG_<R>_PHI_<g>_MAX_REL_ERR: the largest |phi - exact| / exact of group g over every node and
     rank, and AG_<R>_PHI_<g>_AVG_REL_ERR that of the volume average; at most 1e-10 (exact runs).
   AG_<R>_REASON_LINES: the number of "AGS will iterate because" lines the solve logged.
+  AG_A6_REFUSED: 1 when the problem of that case raised the ValueError about omitted groups.
   AG_<R>_REASON [<text>]: each such line from "AGS will iterate" to its end, compared as a string.
 The log is read back from the process's standard output around each solve.
 """
@@ -131,6 +134,8 @@ XS = {
     "A5": xs_file([1.0, 1.0], [1.0, 0.7], [(1, 0, 0.3)], [(0.3, {0: 0.5}, {1: 1.0})]),
     "A6": xs_file([1.0, 1.0, 1.0], [0.5, 1.0, 1.0], [(0, 1, 0.5)],
                   [(0.3, {2: 0.5}, {0: 1.0})]),
+    "A6_OUT": xs_file([1.0, 1.0, 1.0], [0.5, 1.0, 1.0], [(0, 1, 0.5)],
+                      [(0.3, {1: 0.5}, {2: 1.0})]),
     "A8": xs_file([1.0, 1.0], [1.0, 1.0], [],
                   [(0.3, {0: 0.5}, {1: 1.0}), (0.7, {1: 0.2}, {0: 1.0})]),
 }
@@ -141,7 +146,7 @@ EXACT = {
     "A3": [1.75, 12.5],
     "A4": [1.0, 10.0 / 19.0, 5.0 / 19.0, 2.5 / 19.0],
     "A5": [20.0 / 17.0, 10.0 / 17.0],
-    "A6": [1.0, 0.5],
+    "A6_OUT": [1.0, 0.5],
     "A7": [2.0, 7.5],
     "A8": [10.0 / 9.0, 5.0 / 9.0],
 }
@@ -163,15 +168,15 @@ RUNS = {
     "A4_GS22_ONE": ("A4", [(0, 1), (2, 3)], 0, {"one_pass": True}),
     "A5_ONE": ("A5", [(0, 0), (1, 1)], 0, {"one_pass": True}),
     "A5_FULL": ("A5", [(0, 0), (1, 1)], 0, {}),
-    "A6_ONE": ("A6", [(0, 0), (1, 1)], 0, {"one_pass": True, "num_groups": 2}),
+    "A6_OUT_ONE": ("A6_OUT", [(0, 0), (1, 1)], 0, {"one_pass": True, "num_groups": 2}),
     "A7_ONE": ("A1", [(0, 0), (1, 1)], 0, {"one_pass": True, "use_emitters": False}),
     "A8_ONE": ("A8", [(0, 0), (1, 1)], 0, {"one_pass": True}),
     "A8_FULL": ("A8", [(0, 0), (1, 1)], 0, {}),
 }
 # Runs whose flux is compared with the exact values (the others stop after an inexact pass).
 EXACT_RUNS = {"A1_FULL": "A1", "A2_DESC_ONE": "A2", "A3_AUTO_ONE": "A3", "A4_GS4_FULL": "A4",
-              "A4_GS2_ONE": "A4", "A5_FULL": "A5", "A6_ONE": "A6", "A7_ONE": "A7",
-              "A8_FULL": "A8"}
+              "A4_GS2_ONE": "A4", "A5_FULL": "A5", "A6_OUT_ONE": "A6_OUT",
+              "A7_ONE": "A7", "A8_FULL": "A8"}
 
 _libc = ctypes.CDLL(None)
 
@@ -304,6 +309,13 @@ if __name__ == "__main__":
                 out.append(f"{tag}_PHI_{g}_MAX_REL_ERR={err:.6e}")
         out.append(f"{tag}_REASON_LINES={len(reasons)}")
         out += [f"{tag}_REASON [{reason}]" for reason in reasons]
+
+    refused = 0
+    try:
+        make_problem(load_xs("A6"), 2, [(0, 0), (1, 1)], 0, {})
+    except ValueError as error:
+        refused = int("which the simulation omits" in str(error))
+    out.append(f"AG_A6_REFUSED={MPIAllReduce(refused, 'min')}")
 
     if rank == 0:
         for line in out:

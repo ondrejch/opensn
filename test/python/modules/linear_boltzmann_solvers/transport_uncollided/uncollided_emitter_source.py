@@ -22,8 +22,14 @@ Checks:
     differs from phi_ref by more than 1e-2 relative, and the P1 moments of phi_ref exceed 1e-2 of
     its largest moment, so that the comparison sees a missing decay source and a decay source in
     the P1 moments.
+  UncollidedEmitterForwardClosureMax, UncollidedEmitterAdjointClosureMax: the largest
+    |balance| / (production + inflow + |cross-species transfer|) of the total and of both species in
+    the balance table of the medium with the family.
+  UncollidedEmitterForwardTableMaxDiff, UncollidedEmitterAdjointTableMaxDiff: the largest difference
+    of any entry from the table of the medium with the transfer, over the same scale.
 """
 
+import math
 import os
 import sys
 
@@ -143,7 +149,24 @@ def solve(grid, xs, file_name, adjoint):
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
     solver.Execute()
-    return list(problem.GetPhiNewLocal())
+    return list(problem.GetPhiNewLocal()), solver.ComputeBalanceTable()
+
+
+def tables(table):
+    """The total and the species tables by name."""
+    result = {"total": {key: v for key, v in table.items() if key != "species"}}
+    result.update(table["species"])
+    return result
+
+
+def finite_max(values):
+    """The largest value; a NaN gives infinity."""
+    return max(v if math.isfinite(v) else math.inf for v in values)
+
+
+def table_scale(t):
+    return (t["production_rate"] + t["inflow_rate"]
+            + abs(t.get("cross_species_transfer_rate", 0.0)))
 
 
 def is_p1(k):
@@ -167,9 +190,9 @@ if __name__ == "__main__":
     sensitive = True
     for mode, adjoint in (("Forward", False), ("Adjoint", True)):
         file_name = uncollided_file(grid, xs_transfer, adjoint)
-        phi = solve(grid, xs_emitter, file_name, adjoint)
-        phi_ref = solve(grid, xs_transfer, file_name, adjoint)
-        phi_none = solve(grid, xs_none, file_name, adjoint)
+        phi, table = solve(grid, xs_emitter, file_name, adjoint)
+        phi_ref, table_ref = solve(grid, xs_transfer, file_name, adjoint)
+        phi_none, _ = solve(grid, xs_none, file_name, adjoint)
         remove(file_name)
 
         scale = global_max(max(abs(v) for v in phi_ref))
@@ -180,6 +203,12 @@ if __name__ == "__main__":
         out.append(f"UncollidedEmitter{mode}EmitterEffect={effect / scale:.8e}")
         out.append(f"UncollidedEmitter{mode}P1Ratio={p1_scale / scale:.8e}")
         out.append(f"UncollidedEmitter{mode}MaxRelDiff={diff / scale:.8e}")
+        rows, rows_ref = tables(table), tables(table_ref)
+        closure = finite_max(abs(t["balance"]) / table_scale(t) for t in rows.values())
+        table_diff = finite_max(abs(rows[name][key] - value) / table_scale(ref)
+                                for name, ref in rows_ref.items() for key, value in ref.items())
+        out.append(f"UncollidedEmitter{mode}ClosureMax={closure:.8e}")
+        out.append(f"UncollidedEmitter{mode}TableMaxDiff={table_diff:.8e}")
     out.append(f"UncollidedEmitterSensitive={int(sensitive)}")
 
     if rank == 0:
