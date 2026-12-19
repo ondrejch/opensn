@@ -1391,13 +1391,14 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedEmitterSpectraInNeutron
   ASSERT_FALSE(emitting->IsFissionable());
   ASSERT_TRUE(fissile->IsFissionable());
   const auto neutrons = LoadFission({1.0, 0.5}, kNN);
+  const std::string group_one = lead + EmitterRefusal(0, 1) + tail;
   for (const auto& untyped : {emitting, small, fissile})
   {
     for (const auto& combination : std::vector<Combination>{{{neutrons, 0.5}, {untyped, 0.5}},
                                                             {{untyped, 0.5}, {neutrons, 0.5}}})
     {
       EXPECT_EQ(MessageOf<std::invalid_argument>([&] { MultiGroupXS::Combine(combination); }),
-                lead + EmitterRefusal(0, 1) + tail);
+                group_one);
     }
   }
 
@@ -1418,10 +1419,10 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedEmitterSpectraInNeutron
   // The same refusal at density 0: the check reads the spectrum, not the density.
   EXPECT_EQ(MessageOf<std::invalid_argument>(
               [&] { MultiGroupXS::Combine({{neutrons, 1.0}, {emitting, 0.0}}); }),
-            lead + EmitterRefusal(0, 1) + tail);
+            group_one);
   EXPECT_EQ(MessageOf<std::invalid_argument>(
               [&] { MultiGroupXS::Combine({{emitting, 0.0}, {neutrons, 1.0}}); }),
-            lead + EmitterRefusal(0, 1) + tail);
+            group_one);
 
   // The second family and the last group, with the typed input in either place: only family 1
   // emits into the last (neutron) group of three; family 0 emits into photon group 0.
@@ -1429,11 +1430,12 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedEmitterSpectraInNeutron
     const auto three =
       LoadFission({1.0, 0.5, 0.25}, {}, EmitterSections({{{0, 0.5}}, {{0, 0.25}, {2, 0.125}}}));
     const auto typed = LoadFission({1.0, 0.5, 0.25}, kPPN);
+    const std::string last_group = lead + EmitterRefusal(1, 2) + tail;
     for (const auto& combination :
          std::vector<Combination>{{{typed, 0.5}, {three, 0.5}}, {{three, 0.5}, {typed, 0.5}}})
     {
       EXPECT_EQ(MessageOf<std::invalid_argument>([&] { MultiGroupXS::Combine(combination); }),
-                lead + EmitterRefusal(1, 2) + tail);
+                last_group);
     }
     // The same two families with the spectrum of family 1 in the photon groups only.
     const auto fine =

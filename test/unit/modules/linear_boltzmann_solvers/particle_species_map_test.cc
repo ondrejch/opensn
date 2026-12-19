@@ -962,8 +962,8 @@ TEST(ParticleSpeciesMapTest, RefusesUntypedEmitterSpectraInNeutronGroups)
 
   // The spectrum in a neutron group, with no transfer matrices and with same-species transfers
   // only; the whole message names the family, the group and the block. The material is not
-  // fissionable. Also refused: a value of 1e-8, a spectrum in group 0 of {N, P}, and any other
-  // species of the problem's map than neutron in the other group.
+  // fissionable. Also refused: a value of 1e-8, and a spectrum in group 0 of {N, P}. Accepted: a
+  // spectrum in a photon, electron, or unknown group of the map.
   for (const auto& transfers :
        std::vector<std::vector<Transfer>>{{}, {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}}})
   {
