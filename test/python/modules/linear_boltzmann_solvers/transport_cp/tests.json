@@ -1124,5 +1124,43 @@
       {"type": "KeyValuePair", "key": "CSDA_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CSDA_RL_SETXSMAP_SIGN=", "goldvalue": 1, "abs_tol": 0}
     ]
+  },
+  {
+    "file": "csda_emitters_balance.py",
+    "comment": "CSDA with emitter families, five electron, photon and positron groups: the particle and energy balances of the total and of each species close, and the tables equal hand values from the flux integrals and the tables with the equivalent P0 transfers; the integral of csda_energy_deposition exceeds production + inflow - outflow by the emitted energy",
+    "num_procs": 1,
+    "outfileprefix": "csda_emitters_balance_np1",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "EBC_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EBC_CLOSURE_MAX=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_HAND_MAX_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_HAND_T_MAX_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_E_VS_T_MAX_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_SENSITIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EBC_TOTAL_LOSS_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_DEPOSITION_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_DEPOSITION_T_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_EMITTED_SEEN=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_emitters_balance.py",
+    "comment": "Same as csda_emitters_balance on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "csda_emitters_balance_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "EBC_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EBC_CLOSURE_MAX=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_HAND_MAX_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_HAND_T_MAX_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_E_VS_T_MAX_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_SENSITIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "EBC_TOTAL_LOSS_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_DEPOSITION_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_DEPOSITION_T_ERR=", "goldvalue": 0.0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "EBC_EMITTED_SEEN=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]

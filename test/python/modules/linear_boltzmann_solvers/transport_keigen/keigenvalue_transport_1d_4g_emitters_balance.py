@@ -9,7 +9,8 @@ Balance tables of k-eigenvalue problems with emitter families.
 A family made in group g (P_g per unit flux) that emits into group h (S_h per decay) acts like the
 P0 transfer K(g -> h) = S_h P_g, transposed in adjoint mode. The k-eigenvalue solvers scale the
 fission source by 1/k but not the transfers, and not the families either, so the tables must count
-the emission without a factor 1/k. Here k is about 1.2, so a factor 1/k would show.
+the emission without a factor 1/k. Here k is 1.18 in the cases with particle types and 2.02 in the
+cases without, so a factor 1/k would show.
 
 A 1D slab [0, 40] cm with 40 cells, fuel in [0, 25] (reflecting at z = 0) and a reflector in
 [25, 40] (vacuum at z = 40), and four groups: 0, 1 neutron and 2, 3 photon. The fuel has one family
