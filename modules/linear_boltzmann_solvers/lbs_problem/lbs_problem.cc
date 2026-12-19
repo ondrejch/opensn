@@ -1125,11 +1125,13 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
 
   // The groups of a library beyond num_groups are not transported, so their flux is zero. That is
   // exact, in forward and adjoint mode, only if no omitted group scatters or produces particles
-  // into a simulated group.
+  // into a simulated group. An emitter family made in an omitted group that emits into a simulated
+  // group produces particles there, unless use_emitters turns the families off.
   for (const auto& [block_id, xs] : xs_map)
   {
     if (xs->GetNumGroups() <= num_groups_)
       continue;
+    bool through_emitter = false;
     const auto coupling = [&]() -> std::optional<std::pair<unsigned int, unsigned int>>
     {
       for (const auto& matrix : xs->GetTransferMatrices(false))
@@ -1147,6 +1149,15 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
                 ComputeDelayedFissionProduction(*xs, g, gp) != 0.0)
               return std::make_pair(gp, g);
       }
+      if (options_.use_emitters)
+        for (const auto& emitter : xs->GetEmitters())
+          for (unsigned int g = 0; g < num_groups_; ++g)
+            for (unsigned int gp = num_groups_; gp < xs->GetNumGroups(); ++gp)
+              if (emitter.spectrum[g] != 0.0 and emitter.production[gp] != 0.0)
+              {
+                through_emitter = true;
+                return std::make_pair(gp, g);
+              }
       return std::nullopt;
     }();
     if (coupling)
@@ -1154,6 +1165,7 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
         "Cross-sections for block \"" + std::to_string(block_id) +
         "\" transfer particles from group " + std::to_string(coupling->first) +
         ", which the simulation omits, into simulated group " + std::to_string(coupling->second) +
+        (through_emitter ? " through an emitter family" : "") +
         ". The simulation transports groups 0 to " + std::to_string(num_groups_ - 1) +
         ", so no omitted group may scatter or produce particles into these groups.");
   }

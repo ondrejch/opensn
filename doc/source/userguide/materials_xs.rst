@@ -111,8 +111,12 @@ group structure are not compared.
 A material can have more groups than ``num_groups``. Its remaining groups are
 omitted: they are not transported, and their flux is zero. This is exact only
 if no omitted group scatters or produces particles into a simulated group, so
-the problem is rejected otherwise. A typical use is a neutron-only problem
-with a coupled neutron-photon library whose photon groups come last.
+the problem is rejected otherwise. An emitter family (see
+`Emitter Families: Decay Sources`_) produces particles in this sense: the
+problem is rejected when a family made in an omitted group emits into a
+simulated group, unless the option ``use_emitters`` is ``False``. A typical use
+is a neutron-only problem with a coupled neutron-photon library whose photon
+groups come last.
 Scattering from simulated groups into omitted groups is a loss, which the
 balance reports as ``inactive_transfer_rate``.
 
