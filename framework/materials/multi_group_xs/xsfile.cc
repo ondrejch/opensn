@@ -793,16 +793,12 @@ XSFile::CheckParticleTypes() const
     data.emplace_back("CHI_DELAYED of precursor " + std::to_string(j), &emission_spectra_[j]);
   MultiGroupXS::CheckFissionParticleTypes(
     particle_types_, data, "PRODUCTION_MATRIX", production_matrix_);
-  // Emitters are decay sources apart from the delayed-neutron precursors: they emit no neutrons.
+
+  std::vector<std::pair<std::string, const std::vector<double>*>> spectra;
+  spectra.reserve(emitter_spectra_.size());
   for (size_t j = 0; j < emitter_spectra_.size(); ++j)
-    for (size_t g = 0; g < emitter_spectra_[j].size(); ++g)
-      if (emitter_spectra_[j][g] != 0.0 and particle_types_[g] == ParticleType::NEUTRON)
-      {
-        std::ostringstream err;
-        err << "EMITTER_SPECTRA of family " << j << " is nonzero in group " << g
-            << ", a neutron group. Emitter spectra must vanish in the neutron groups.";
-        OpenSnLogicalError(err.str());
-      }
+    spectra.emplace_back("EMITTER_SPECTRA of family " + std::to_string(j), &emitter_spectra_[j]);
+  MultiGroupXS::CheckEmitterParticleTypes(particle_types_, spectra);
 }
 
 void

@@ -185,6 +185,23 @@ public:
    */
   void CheckFissionData(const std::vector<ParticleType>& particle_types) const;
 
+  /**
+   * Checks that emitter spectra vanish in every neutron group of particle_types; groups of unknown
+   * species and groups beyond particle_types are not checked. Each entry of data names the
+   * spectrum of an emitter family. Throws std::invalid_argument for the first nonzero value in
+   * such a group. Emitter families are decay sources apart from the delayed-neutron precursors:
+   * they emit no neutrons.
+   */
+  static void CheckEmitterParticleTypes(
+    const std::vector<ParticleType>& particle_types,
+    const std::vector<std::pair<std::string, const std::vector<double>*>>& data);
+
+  /**
+   * Applies CheckEmitterParticleTypes with the given particle_types, which need not be this
+   * object's, to the spectra of this object's emitter families.
+   */
+  void CheckEmitterData(const std::vector<ParticleType>& particle_types) const;
+
   /// Returns half-open ranges of consecutive nonzero stopping powers within each species.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
 

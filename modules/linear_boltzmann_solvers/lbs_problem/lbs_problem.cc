@@ -1485,10 +1485,11 @@ LBSProblem::CheckUntypedMaterials(const BlockID2XSMap& xs_map,
       continue;
 
     // The material takes the species of the problem, so its fission data must vanish outside the
-    // neutron groups, as those of a material with particle types.
+    // neutron groups and its emitter spectra in them, as those of a material with particle types.
     try
     {
       xs->CheckFissionData(particle_types);
+      xs->CheckEmitterData(particle_types);
     }
     catch (const std::invalid_argument& error)
     {

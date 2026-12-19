@@ -387,13 +387,15 @@ MultiGroupXS::Combine(
     }
   } // for cross sections
 
-  // An input without particle types takes the species of the others, so its fission data must,
-  // like those of a typed input, vanish outside the neutron groups of the combination.
+  // An input without particle types takes the species of the others, so, like those of a typed
+  // input, its fission data must vanish outside the neutron groups of the combination and its
+  // emitter spectra in them.
   if (not std::all_of(mgxs.particle_types_.begin(), mgxs.particle_types_.end(), is_unknown))
   {
     try
     {
       mgxs.CheckFissionData(mgxs.particle_types_);
+      mgxs.CheckEmitterData(mgxs.particle_types_);
     }
     catch (const std::invalid_argument& err)
     {
@@ -695,6 +697,32 @@ MultiGroupXS::CheckFissionData(const std::vector<ParticleType>& particle_types) 
     data.emplace_back("chi_delayed of precursor " + std::to_string(j),
                       &precursors_[j].emission_spectrum);
   CheckFissionParticleTypes(particle_types, data, "production matrix", production_matrix_);
+}
+
+void
+MultiGroupXS::CheckEmitterParticleTypes(
+  const std::vector<ParticleType>& particle_types,
+  const std::vector<std::pair<std::string, const std::vector<double>*>>& data)
+{
+  for (const auto& [what, values] : data)
+    for (size_t g = 0; g < std::min(values->size(), particle_types.size()); ++g)
+      if ((*values)[g] != 0.0 and particle_types[g] == ParticleType::NEUTRON)
+      {
+        std::ostringstream err;
+        err << what << " is nonzero in group " << g
+            << ", a neutron group. Emitter spectra must vanish in the neutron groups.";
+        throw std::invalid_argument(err.str());
+      }
+}
+
+void
+MultiGroupXS::CheckEmitterData(const std::vector<ParticleType>& particle_types) const
+{
+  std::vector<std::pair<std::string, const std::vector<double>*>> data;
+  data.reserve(emitters_.size());
+  for (size_t j = 0; j < emitters_.size(); ++j)
+    data.emplace_back("emitter spectrum of family " + std::to_string(j), &emitters_[j].spectrum);
+  CheckEmitterParticleTypes(particle_types, data);
 }
 
 void
