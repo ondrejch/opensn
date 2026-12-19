@@ -555,7 +555,7 @@ the ``PRODUCTION_MATRIX`` entries whose destination or source group is not a
 neutron group. Photofission and photons born in fission are not supported. The
 error names the section and the group or entry. ``BETA`` is not checked.
 Second, the emitter spectra of a typed file must vanish in the neutron groups,
-as for the fission data, and the error names the family and the group.
+and the error names the family and the group.
 
 The same rule holds for a problem. An untyped material in a typed problem, or
 in a combination with typed ones, may not have emitter spectra that are nonzero
@@ -622,8 +622,9 @@ charge-deposition field functions of the problem raise an error when the
 species of the groups, resolved again from the materials, differ from those the
 problem fixed; the error names the first group that changed and its old and new
 species, and when a material without particle types has fission data outside
-the neutron groups or a transfer between groups of different species, which a
-new problem refuses too. They also raise when the materials no longer resolve
+the neutron groups, an emitter spectrum that is nonzero in a neutron group, or a
+transfer between groups of different species, which a new problem refuses too.
+They also raise when the materials no longer resolve
 to a map of species, for example because two materials now assign different
 species to a group; the error then reports the problem found in the materials.
 Every rank raises it when any rank fails. Re-initialize the problem, for
@@ -725,10 +726,10 @@ against the solve order makes the across-groupset iteration iterate, as a
 transfer does, and the iteration names the first such blocking pair in its
 log (see
 :ref:`iterative_ags_iterates`). The source does not enter the
-fission production. When the spectra vanish in the neutron groups, as
-``PARTICLE_TYPES`` enforces, the families do not change the neutron balance;
-without that section a spectrum entry in a neutron group adds neutrons and
-changes the flux and k.
+fission production. When the spectra vanish in the neutron groups, as is
+enforced once a material of the problem has ``PARTICLE_TYPES``, the families do
+not change the neutron balance; when no material has that section, a spectrum
+entry in a neutron group adds neutrons and changes the flux and k.
 
 In an adjoint solve the source is transposed: the rate of family :math:`j` is
 :math:`\sum_{g'} S_{jg'}\phi^\dagger_{g'}`, and the source in group :math:`g` is

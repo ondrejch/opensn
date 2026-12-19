@@ -522,9 +522,10 @@ families, the energy the balance counts as lost is exactly the integral of
 solve has converged rather than a mismatch between definitions.
 
 With emitter families the two differ. The balance counts the particles that a
-family emits as a gain, like a transfer, and so takes the energy
-:math:`\sum_g \bar{E}_g\,q_g V` of the emitted particles out of the collision
-loss, each particle with the midpoint energy of its group and :math:`q_g` the
-emission source of group :math:`g`. The integral of ``csda_energy_deposition``
-does not, so it is larger than the energy the balance counts as lost by that
-emitted energy. Particles emitted into omitted groups are not counted.
+family emits as a gain, like a transfer, and so takes the energy of the emitted
+particles, :math:`\sum_c V_c \sum_g E_g\,e_{g,c}`, out of the collision loss.
+Here :math:`E_g` is the midpoint energy of group :math:`g`, and :math:`e_{g,c}`
+is the mean rate per unit volume at which the families emit particles into group
+:math:`g` in cell :math:`c`, of volume :math:`V_c`. The integral of
+``csda_energy_deposition`` does not, so it is larger than the energy the balance
+counts as lost by that emitted energy.
