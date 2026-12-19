@@ -374,7 +374,9 @@ With CSDA enabled, :py:meth:`ComputeBalanceTable` returns:
 * ``csda_energy_balance``: the signed relative energy residual. It weights each
   group's rates by the group's midpoint energy, then compares the energy coming
   in (volumetric source plus boundary inflow) with the energy going out (boundary
-  outflow, collision loss, and continuous slowing-down loss). The continuous
+  outflow, collision loss, and continuous slowing-down loss). The collision loss
+  is net of the energy that emitter families emit, each particle with the
+  midpoint energy of its group. The continuous
   loss includes the energy left behind when particles slow down out of the
   bottom of a charged-particle block. See :ref:`theory_csda` for the exact
   definitions.

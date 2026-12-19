@@ -1749,8 +1749,9 @@ WrapLBS(py::module& slv)
             Enable the decay sources of the emitter families in the cross sections. Steady-state
             and k-eigenvalue solves add the equilibrium source of each family, the particles
             emitted per decay times the production rate, like a transfer. With ``False`` the
-            emitter data are ignored. Time-dependent problems do not support emitters yet: the
-            transient solver refuses active emitters.
+            solve ignores the emitter data; their spectra must vanish in the neutron groups of a
+            problem with particle types all the same. Time-dependent problems do not support
+            emitters yet: the transient solver refuses active emitters.
           - use_source_moments: bool, default=False
             Use the problem's source moments in place of volumetric, point and prescribed
             incident sources. Reflecting boundaries remain active. Provide the moments
@@ -2484,8 +2485,9 @@ WrapLBS(py::module& slv)
             Enable the decay sources of the emitter families in the cross sections. Steady-state
             and k-eigenvalue solves add the equilibrium source of each family, the particles
             emitted per decay times the production rate, like a transfer. With ``False`` the
-            emitter data are ignored. Time-dependent problems do not support emitters yet: the
-            transient solver refuses active emitters.
+            solve ignores the emitter data; their spectra must vanish in the neutron groups of a
+            problem with particle types all the same. Time-dependent problems do not support
+            emitters yet: the transient solver refuses active emitters.
           - use_source_moments: bool, default=False
             Use the problem's source moments in place of volumetric, point and prescribed
             incident sources. Reflecting boundaries remain active. Provide the moments

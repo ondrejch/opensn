@@ -171,8 +171,9 @@ WrapMultiGroupXS(py::module& xs)
       make it a loss of the sending species. The combined fission data must
       also vanish outside the neutron groups, as for an input with particle
       types, so an input without them may have fission data in neutron groups
-      only; otherwise an error is raised. The absorption cross sections are
-      combined as given, not inferred again.
+      only; otherwise an error is raised. In the same way, an emitter spectrum
+      that is nonzero in a neutron group raises an error, at any density. The
+      absorption cross sections are combined as given, not inferred again.
     - Emitter families of every input are kept as separate families. Their production is
       density-weighted; their decay constants and spectra are unchanged.
 

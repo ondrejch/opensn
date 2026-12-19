@@ -548,12 +548,20 @@ omitting ``SIGMA_A`` gives 0.5 for the neutron group (1.0 - 0.5; the 0.3
 photon yield is not subtracted as scattering, so it stays in the absorption)
 and 0.08 for the photon group (0.1 - 0.02).
 
-A file with the section is checked for one thing: fission data must vanish
+A file with the section is checked in two ways. First, fission data must vanish
 outside the neutron groups. This covers ``SIGMA_F``, ``NU_SIGMA_F``, ``NU``,
 ``NU_PROMPT``, ``NU_DELAYED``, ``CHI``, ``CHI_PROMPT``, ``CHI_DELAYED``, and
 the ``PRODUCTION_MATRIX`` entries whose destination or source group is not a
 neutron group. Photofission and photons born in fission are not supported. The
 error names the section and the group or entry. ``BETA`` is not checked.
+Second, the emitter spectra of a typed file must vanish in the neutron groups,
+as for the fission data, and the error names the family and the group.
+
+The same rule holds for a problem. An untyped material in a typed problem, or
+in a combination with typed ones, may not have emitter spectra that are nonzero
+in neutron groups, as it may not have fission data outside them. This holds
+also with ``use_emitters`` set to ``False``. The error names the family and the
+group, and in a problem also the block.
 
 The exporter writes the section as well. The native-format export
 (``ExportToOpenSnXSFile``) writes ``PARTICLE_TYPES`` after ``NUM_PRECURSORS``
@@ -563,6 +571,11 @@ file then reads back untyped. The ``particle_types`` property of
 :py:class:`pyopensn.xs.MultiGroupXS` lists the species of the groups as names
 (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"``),
 and is empty when the cross sections have no particle types.
+
+The native-format export does not write emitter families: the sections
+``NUM_EMITTERS``, ``EMITTER_DECAY_CONSTANTS``, ``EMITTER_PRODUCTION``, and
+``EMITTER_SPECTRA`` are left out without a message, and the exported file reads
+back without the families.
 
 The format takes only a nonnegative ``SIGMA_A``, so an absorption with a
 negative entry is not written, and the reader infers it again with the written
@@ -742,8 +755,9 @@ unscaled, as they are not fission data. The Python property
 ``MultiGroupXS.num_emitters`` gives the number of families.
 
 **Option.** The problem option ``use_emitters`` (default ``True``) turns the
-decay sources on. With ``False`` the emitter data are ignored, as if the cross
-sections had none.
+decay sources on. With ``False`` the solve ignores the emitter data, as if the
+cross sections had none; the check of the spectra in neutron groups still
+applies.
 
 .. code-block:: python
 

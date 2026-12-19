@@ -335,8 +335,10 @@ The conservative deposited-energy field is
    +d^{\mathrm{CSDA}}_{E,i}.
 
 OpenSn exposes this quantity as ``csda_energy_deposition`` and, when CSDA is
-enabled, as the ``energy_deposition`` alias. Its spatial integral uses exactly
-the collision and continuous losses in the energy-balance equation below.
+enabled, as the ``energy_deposition`` alias. Its spatial integral uses the
+collision and continuous losses in the energy-balance equation below, before
+any energy emitted by emitter families is netted out of them (see the end of
+this section).
 
 CEPXS-response definition
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -514,7 +516,15 @@ balance are all built from the same three definitions: the slowing-down density
 :eq:`csda-slowing-down-density`, the collision energy-loss coefficient
 :eq:`csda-collision-loss-coefficient`, and the continuous energy-loss density
 :eq:`csda-continuous-energy-loss`. Because none of these quantities is computed
-two different ways, the three results agree with each other. The energy the
-balance counts as lost is exactly the integral of ``csda_energy_deposition``,
-and any remaining residual reflects how well the solve has converged rather
-than a mismatch between definitions.
+two different ways, the three results agree with each other. Without emitter
+families, the energy the balance counts as lost is exactly the integral of
+``csda_energy_deposition``, and any remaining residual reflects how well the
+solve has converged rather than a mismatch between definitions.
+
+With emitter families the two differ. The balance counts the particles that a
+family emits as a gain, like a transfer, and so takes the energy
+:math:`\sum_g \bar{E}_g\,q_g V` of the emitted particles out of the collision
+loss, each particle with the midpoint energy of its group and :math:`q_g` the
+emission source of group :math:`g`. The integral of ``csda_energy_deposition``
+does not, so it is larger than the energy the balance counts as lost by that
+emitted energy. Particles emitted into omitted groups are not counted.
